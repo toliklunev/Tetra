@@ -1,647 +1,620 @@
-@import "helpers";
 @import "fonts/clear-sans.css";
 
-$field-width: 500px;
-$grid-spacing: 15px;
-$grid-row-cells: 5;
-$tile-size: ($field-width - $grid-spacing * ($grid-row-cells + 1)) / $grid-row-cells;
-$tile-border-radius: 3px;
+// Tile colors, in the order of "colorsVariability" in inicialization.json.
+$tile-colors: (
+  #38d9ff, // 1 cyan
+  #ff4f7b, // 2 pink
+  #ffd23f, // 3 yellow
+  #5be37d, // 4 green
+  #a88bff, // 5 violet
+  #f4f1ff, // 6 white
+  #ff9640, // 7 orange
+  #ff6bd6, // 8 magenta
+  #4f7dff, // 9 blue
+  #c6f432  // 10 lime
+);
 
-$mobile-threshold: $field-width + 20px;
+$gold: #ffd23f;
+$font: "Clear Sans", "Helvetica Neue", Arial, sans-serif;
+$ease-out: cubic-bezier(.25, .8, .35, 1);
+$ease-back: cubic-bezier(.2, .9, .3, 1.25);
 
-$text-color: #FFF;
-$bright-text-color: #f9f6f2;
-
-$tile-color: #eee4da;
-$tile-gold-color: #edc22e;
-$tile-gold-glow-color: lighten($tile-gold-color, 15%);
-
-$game-container-margin-top: 40px;
-$game-container-background: #000;
-
-$transition-speed: 100ms;
-
-html, body {
-  margin: 0;
-  padding: 0;
-
-  // background: #222;
-  color: $text-color;
-  font-family: "Clear Sans", "Helvetica Neue", Arial, sans-serif;
-  font-size: 18px;
+:root {
+  color-scheme: dark;
+  --bg: #170e2b;
+  --bg-2: #261441;
+  --text: #f6f2ff;
+  --muted: rgba(246, 242, 255, .62);
+  --glass: rgba(255, 255, 255, .06);
+  --glass-strong: rgba(255, 255, 255, .12);
+  --line: rgba(255, 255, 255, .09);
+  --slide: 140ms; // keep in sync with SLIDE in html_actuator.js
 }
 
-html{
-  background: linear-gradient(#322949, #402A54);
-  height: 100%;
+@for $i from 1 through length($tile-colors) {
+  .c-#{$i} { --c: #{nth($tile-colors, $i)}; }
+}
+
+* { box-sizing: border-box; }
+
+html {
+  background: var(--bg);
 }
 
 body {
-  margin: 80px 0;
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(170deg, var(--bg) 0%, var(--bg-2) 100%) fixed;
+  color: var(--text);
+  font-family: $font;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+// ---- Floating color glow in the background ----
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+
+  i {
+    position: absolute;
+    width: 70vmax;
+    height: 70vmax;
+    border-radius: 50%;
+    opacity: .22;
+    animation: drift 26s ease-in-out infinite alternate;
+
+    &:nth-child(1) {
+      top: -35vmax;
+      left: -25vmax;
+      background: radial-gradient(circle, nth($tile-colors, 1) 0%, transparent 62%);
+    }
+
+    &:nth-child(2) {
+      right: -30vmax;
+      bottom: -40vmax;
+      background: radial-gradient(circle, nth($tile-colors, 2) 0%, transparent 62%);
+      animation-duration: 32s;
+      animation-delay: -10s;
+    }
+
+    &:nth-child(3) {
+      top: 20vh;
+      left: 30vw;
+      width: 50vmax;
+      height: 50vmax;
+      background: radial-gradient(circle, nth($tile-colors, 5) 0%, transparent 62%);
+      opacity: .16;
+      animation-duration: 38s;
+      animation-delay: -20s;
+    }
+  }
+}
+
+@keyframes drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6vmax, 4vmax) scale(1.08); }
+  100% { transform: translate(-4vmax, 8vmax) scale(.95); }
+}
+
+// ---- Layout ----
+
+.container {
+  position: relative;
+  width: min(520px, 100%);
+  margin: 0 auto;
+  padding: clamp(20px, 6vh, 64px) 16px 40px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
 }
 
 .heading {
-  @include clearfix;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-h1.title {
-  font-size: 80px;
-  font-weight: bold;
+.title {
   margin: 0;
-  display: block;
-  float: left;
+  font-size: clamp(52px, 15vw, 84px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.02em;
+  background: linear-gradient(100deg,
+    #fff 0%, #fff 30%,
+    nth($tile-colors, 1) 40%, nth($tile-colors, 5) 50%, nth($tile-colors, 2) 60%,
+    #fff 70%, #fff 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 9s ease-in-out infinite;
 }
 
-@include keyframes(move-up) {
-  0% {
-    top: 25px;
-    opacity: 1;
+@keyframes shimmer {
+  0%, 15% { background-position: 100% 0; }
+  60%, 100% { background-position: 0% 0; }
+}
+
+// ---- Score ----
+
+.scores {
+  display: flex;
+  gap: 8px;
+}
+
+.score-box,
+.best-box {
+  position: relative;
+  min-width: 76px;
+  padding: 8px 14px 9px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass);
+  text-align: center;
+  transition: border-color .4s, box-shadow .4s;
+
+  .label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    transition: color .4s;
   }
 
-  100% {
-    top: -50px;
-    opacity: 0;
+  .value {
+    display: block;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
   }
 }
 
-.scores-container {
-  float: right;
-  text-align: right;
+.best-box.is-record {
+  border-color: rgba($gold, .55);
+  box-shadow: 0 0 24px -6px rgba($gold, .6);
+
+  .label { color: $gold; }
 }
 
-.score-container, .best-container {
-  $height: 25px;
+.score-bubble {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 10px rgba(255, 255, 255, .5);
+  pointer-events: none;
+  animation: bubble 800ms $ease-out both;
+}
+
+@keyframes bubble {
+  0% { transform: translate(-50%, 0); opacity: 0; }
+  20% { transform: translate(-50%, -12px); opacity: 1; }
+  100% { transform: translate(-50%, -42px); opacity: 0; }
+}
+
+// ---- Controls ----
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 22px 0 16px;
+}
+
+.size-picker {
+  display: inline-flex;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--glass);
+
+  button {
+    appearance: none;
+    padding: 7px 9px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font: 700 14px/1 $font;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background .2s, color .2s, box-shadow .2s;
+
+    span {
+      margin: 0 1px;
+      opacity: .6;
+      font-weight: 400;
+    }
+
+    &:hover { color: var(--text); }
+
+    &[aria-pressed="true"] {
+      background: var(--glass-strong);
+      color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 2px 8px rgba(0, 0, 0, .25);
+    }
+  }
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass-strong);
+  color: var(--text);
+  font: 700 15px/1 $font;
+  cursor: pointer;
+  user-select: none;
+  transition: background .15s, opacity .2s, transform .1s, box-shadow .2s;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &:hover { background: rgba(255, 255, 255, .18); }
+  &:active { transform: scale(.95); }
+
+  &:disabled {
+    opacity: .38;
+    cursor: default;
+    &:hover { background: var(--glass-strong); }
+    &:active { transform: none; }
+  }
+
+  &:focus-visible {
+    outline: 2px solid nth($tile-colors, 1);
+    outline-offset: 2px;
+  }
+}
+
+.button-primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, nth($tile-colors, 1), nth($tile-colors, 5));
+  color: #150b26;
+  box-shadow: 0 8px 24px -10px nth($tile-colors, 1);
+
+  &:hover { background: linear-gradient(135deg, lighten(nth($tile-colors, 1), 8%), lighten(nth($tile-colors, 5), 6%)); }
+}
+
+.button-restart {
+  .restart-confirm { display: none; }
+
+  &.is-armed {
+    border-color: transparent;
+    background: nth($tile-colors, 2);
+    box-shadow: 0 0 0 0 rgba(nth($tile-colors, 2), .7);
+    animation: armed 1s ease-out infinite;
+
+    .restart-label { display: none; }
+    .restart-confirm { display: inline; }
+  }
+}
+
+@keyframes armed {
+  0% { box-shadow: 0 0 0 0 rgba(nth($tile-colors, 2), .6); }
+  100% { box-shadow: 0 0 0 12px rgba(nth($tile-colors, 2), 0); }
+}
+
+// ---- Board ----
+
+.board {
+  --n: 5;
+  --g: .14;
+  --cell-size: calc(100% / (var(--n) + (var(--n) + 1) * var(--g)));
 
   position: relative;
-  display: inline-block;
-  background: $game-container-background;
-  padding: 15px 25px;
-  font-size: $height;
-  height: $height;
-  line-height: $height + 22px;
-  font-weight: bold;
-  border-radius: 3px;
-  color: white;
-  margin-top: 8px;
-  text-align: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: clamp(14px, 4.5vw, 22px);
+  background: linear-gradient(160deg, rgba(24, 14, 44, .94), rgba(10, 6, 22, .94));
+  box-shadow:
+    0 0 0 1px var(--line),
+    inset 0 1px 0 rgba(255, 255, 255, .06),
+    0 40px 80px -30px rgba(0, 0, 0, .85);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
 
-  &:after {
-    position: absolute;
-    width: 100%;
-    top: 10px;
-    left: 0;
-    text-transform: uppercase;
-    font-size: 13px;
-    line-height: 13px;
-    text-align: center;
-    color: $tile-color;
-  }
-
-  .score-addition {
-    position: absolute;
-    right: 30px;
-    color: red;
-    font-size: $height;
-    line-height: $height;
-    font-weight: bold;
-    color: rgba($text-color, .9);
-    z-index: 100;
-    @include animation(move-up 600ms ease-in);
-    @include animation-fill-mode(both);
-  }
+  &:active { cursor: grabbing; }
 }
 
-.score-container:after {
-  content: "Score";
+.board-cells,
+.board-tiles,
+.board-fx {
+  position: absolute;
+  inset: 0;
 }
 
-.best-container:after {
-  content: "Best"
+.board-fx {
+  z-index: 5;
+  pointer-events: none;
 }
 
-p {
-  margin-top: 0;
-  margin-bottom: 10px;
-  line-height: 1.65;
+.cell,
+.tile,
+.bridge {
+  position: absolute;
+  left: calc(var(--cell-size) * var(--g));
+  top: calc(var(--cell-size) * var(--g));
+  width: var(--cell-size);
+  height: var(--cell-size);
+  transform: translate(
+    calc(var(--x) * (100% + 100% * var(--g))),
+    calc(var(--y) * (100% + 100% * var(--g)))
+  );
 }
 
-a {
-  color: $text-color;
-  font-weight: bold;
-  text-decoration: underline;
-  cursor: pointer;
+.cell {
+  border-radius: 22%;
+  background: rgba(255, 255, 255, .045);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .4), inset 0 -1px 0 rgba(255, 255, 255, .04);
 }
 
-strong {
-  &.important {
-    text-transform: uppercase;
-  }
+.board-cells.is-fresh .cell {
+  animation: cell-in 420ms $ease-back var(--d, 0ms) both;
 }
 
-hr {
-  border: none;
-  border-bottom: 1px solid lighten($text-color, 40%);
-  margin-top: 20px;
-  margin-bottom: 30px;
+@keyframes cell-in {
+  from { scale: .3; opacity: 0; }
+  to { scale: 1; opacity: 1; }
 }
-
-.container {
-  width: $field-width;
-  margin: 0 auto;
-}
-
-@include keyframes(fade-in) {
-  0% {
-    opacity: 0;
-  }
-
-  100% {
-    opacity: 1;
-  }
-}
-
-// Styles for buttons
-@mixin button {
-  display: inline-block;
-  background: darken($game-container-background, 20%);
-  border-radius: 3px;
-  padding: 0 20px;
-  text-decoration: none;
-  color: $bright-text-color;
-  height: 40px;
-  line-height: 42px;
-}
-
-// Game field mixin used to render CSS at different width
-@mixin game-field {
-  .game-container {
-    margin-top: $game-container-margin-top;
-    position: relative;
-    padding: $grid-spacing;
-
-    cursor: default;
-    -webkit-touch-callout: none;
-    -ms-touch-callout: none;
-
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-
-    -ms-touch-action: none;
-    touch-action: none;
-
-    background: $game-container-background;
-    border-radius: $tile-border-radius * 2;
-    width: $field-width;
-    height: $field-width;
-    -webkit-box-sizing: border-box;
-    -moz-box-sizing: border-box;
-    box-sizing: border-box;
-
-    .game-message {
-      display: none;
-
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      left: 0;
-      background: rgba(#222, .85);
-      z-index: 100;
-
-      text-align: center;
-
-      p {
-        font-size: 60px;
-        font-weight: bold;
-        height: 60px;
-        line-height: 60px;
-        margin-top: 222px;
-        // height: $field-width;
-        // line-height: $field-width;
-      }
-
-      .lower {
-        display: block;
-        margin-top: 59px;
-      }
-
-      a {
-        @include button;
-        margin-left: 9px;
-        // margin-top: 59px;
-
-	&.keep-playing-button {
-	  display: none;
-	}
-      }
-
-      @include animation(fade-in 800ms ease $transition-speed * 12);
-      @include animation-fill-mode(both);
-
-      &.game-won {
-        background: rgba($tile-gold-color, .5);
-        color: $bright-text-color;
-
-	a.keep-playing-button {
-	  display: inline-block;
-	}
-      }
-
-      &.game-won, &.game-over {
-        display: block;
-      }
-    }
-  }
-
-  .grid-container {
-    position: absolute;
-    z-index: 1;
-  }
-
-  .grid-row {
-    margin-bottom: $grid-spacing;
-
-    &:last-child {
-      margin-bottom: 0;
-    }
-
-    &:after {
-      content: "";
-      display: block;
-      clear: both;
-    }
-  }
-
-  .grid-cell {
-    width: $tile-size;
-    height: $tile-size;
-    margin-right: $grid-spacing;
-    float: left;
-
-    border-radius: $tile-border-radius;
-
-    background: rgba($tile-color, .35);
-
-    &:last-child {
-      margin-right: 0;
-    }
-    
-    // &.highlight {
-    //   @include animation(pop 200ms ease $transition-speed);
-    // }
-  }
-
-  .tile-container {
-    position: absolute;
-    z-index: 2;
-  }
-
-  .tile {
-    &, .tile-inner {
-      width: ceil($tile-size);
-      height: ceil($tile-size);
-      line-height: ceil($tile-size);
-      
-      transition: .3s width, .3s height;
-    }
-    
-    &.tile-merged-right{
-      margin-left: -1 * ceil($grid-spacing + 4);
-      
-      &, .tile-inner {
-        width: ceil($tile-size + $grid-spacing + 4);
-      }
-    }
-    
-    &.tile-merged-bottom{
-      margin-top: -1 * ceil($grid-spacing + 4);
-      
-      &, .tile-inner {
-        height: ceil($tile-size + $grid-spacing + 4);
-      }
-    }
-
-    // Build position classes
-    @for $x from 1 through $grid-row-cells {
-      @for $y from 1 through $grid-row-cells {
-        &.tile-position-#{$x}-#{$y} {
-          $xPos: floor(($tile-size + $grid-spacing) * ($x - 1));
-          $yPos: floor(($tile-size + $grid-spacing) * ($y - 1));
-          @include transform(translate($xPos, $yPos));
-        }
-      }
-    }
-  }
-}
-
-// End of game-field mixin
-@include game-field;
 
 .tile {
-  position: absolute; // Makes transforms relative to the top-left corner
-
-  .tile-inner {
-    border-radius: $tile-border-radius;
-
-    background: $tile-color;
-    text-align: center;
-    font-weight: bold;
-    z-index: 10;
-
-    font-size: 55px;
-  }
-
-  // Movement transition
-  @include transition($transition-speed ease-in-out);
-  -webkit-transition-property: -webkit-transform;
-  -moz-transition-property: -moz-transform;
-  transition-property: transform;
-
-  $base: 2;
-  $exponent: 1;
-  $limit: 11;
-
-  // Colors for all 11 states, false = no special color
-  $special-colors: false false, // 2
-                   false false, // 4
-                   #f78e48 true, // 8
-                   #fc5e2e true, // 16
-                   #ff3333 true, // 32
-                   #ff0000 true, // 64
-                   false true, // 128
-                   false true, // 256
-                   false true, // 512
-                   false true, // 1024
-                   false true; // 2048
-
-  // Build tile colors
-  @while $exponent <= $limit {
-    $power: pow($base, $exponent);
-
-    &.tile-#{$power} .tile-inner {
-      // Calculate base background color
-      $gold-percent: ($exponent - 1) / ($limit - 1) * 100;
-      $mixed-background: mix($tile-gold-color, $tile-color, $gold-percent);
-
-      $nth-color: nth($special-colors, $exponent);
-
-      $special-background: nth($nth-color, 1);
-      $bright-color: nth($nth-color, 2);
-
-      @if $special-background {
-        $mixed-background: mix($special-background, $mixed-background, 55%);
-      }
-
-      @if $bright-color {
-        color: $bright-text-color;
-      }
-
-      // Set background
-      background: $mixed-background;
-
-      // Add glow
-      $glow-opacity: max($exponent - 4, 0) / ($limit - 4);
-
-      @if not $special-background {
-        box-shadow: 0 0 30px 10px rgba($tile-gold-glow-color, $glow-opacity / 1.8),
-                    inset 0 0 0 1px rgba(white, $glow-opacity / 3);
-      }
-
-      // Adjust font size for bigger numbers
-      @if $power >= 100 and $power < 1000 {
-        font-size: 45px;
-
-        // Media queries placed here to avoid carrying over the rest of the logic
-        @include smaller($mobile-threshold) {
-          font-size: 25px;
-        }
-      } @else if $power >= 1000 {
-        font-size: 35px;
-
-        @include smaller($mobile-threshold) {
-          font-size: 15px;
-        }
-      }
-    }
-
-    $exponent: $exponent + 1;
-  }
-  
-  &.tile-color-1 .tile-inner{
-    // background: #28FC42;
-    background: #47DFFF;
-  }
-  
-  &.tile-color-2 .tile-inner{
-    // background: #E5C51E;
-    background: #FF3535;
-  }
-  
-  &.tile-color-3 .tile-inner{
-    // background: #4500FF;
-    background: #FFCB00;
-  }
-  
-  &.tile-color-4 .tile-inner{
-    // background: #A22AE5;
-    background: #ED6A5A;
-  }
-  
-  &.tile-color-5 .tile-inner{
-    // background: #2EBAFC;
-    background: #F3FFBD;
-  }
-  
-  &.tile-color-6 .tile-inner{
-    background: #FFF;
-  }
-  
-  &.tile-color-7 .tile-inner{
-    background: #FF0099;
-  }
-  
-  &.tile-color-8 .tile-inner{
-    background: #FF2000;
-  }
-  
-  &.tile-color-9 .tile-inner{
-    background: #57497B;
-  }
-  
-  &.tile-color-10 .tile-inner{
-    background: #FC5E2E;
-  }
-
-  // Super tiles (above 2048)
-  &.tile-super .tile-inner {
-    color: $bright-text-color;
-    background: mix(#333, $tile-gold-color, 95%);
-
-    font-size: 30px;
-
-    @include smaller($mobile-threshold) {
-      font-size: 10px;
-    }
-  }
+  z-index: 2;
+  transition: transform var(--slide) $ease-out;
 }
 
-@include keyframes(appear) {
-  0% {
-    opacity: 0;
-    @include transform(scale(0));
-  }
+.tile-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 22%;
+  background-color: var(--c);
+  background-image:
+    radial-gradient(120% 90% at 28% 8%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 48%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .14));
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, .2),
+    inset 0 1px 0 rgba(255, 255, 255, .55),
+    0 6px 18px -6px color-mix(in srgb, var(--c) 75%, transparent);
+  transition: filter .6s;
+}
 
-  100% {
+// Glue between two neighbors of one color. It sits under the tiles, so only
+// the part inside the gap is visible.
+.bridge {
+  z-index: 1;
+  transition: transform var(--slide) $ease-out;
+}
+
+.bridge-inner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 6px;
+  background: var(--c);
+  transition: filter .6s;
+
+  .is-h > & { width: 100%; height: 54%; }
+  .is-v > & { width: 54%; height: 100%; }
+}
+
+.is-waiting > .tile-inner,
+.is-waiting > .bridge-inner {
+  transform: scale(0);
+  opacity: 0;
+}
+
+// ---- Effects ----
+
+.particle {
+  position: absolute;
+  border-radius: 28%;
+  background: var(--c);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 80%, transparent);
+}
+
+.ring {
+  position: absolute;
+  border: 3px solid var(--c);
+  border-radius: 50%;
+  box-shadow: 0 0 18px var(--c), inset 0 0 14px color-mix(in srgb, var(--c) 60%, transparent);
+}
+
+.points {
+  position: absolute;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 0 14px var(--c), 0 0 4px var(--c), 0 2px 0 rgba(0, 0, 0, .35);
+}
+
+// ---- Game over ----
+
+.board.is-over {
+  .tile-inner,
+  .bridge-inner { filter: saturate(.3) brightness(.55); }
+}
+
+.game-over {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border-radius: inherit;
+  background: rgba(14, 7, 28, .5);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .45s, visibility .45s;
+  cursor: default;
+
+  &.is-visible {
     opacity: 1;
-    @include transform(scale(1));
+    visibility: visible;
+  }
+
+  p { margin: 0; }
+}
+
+.game-over-card {
+  text-align: center;
+  transform: translateY(16px) scale(.94);
+  transition: transform .6s $ease-back;
+
+  .is-visible & { transform: none; }
+}
+
+.game-over-title {
+  font-size: clamp(36px, 10vw, 52px);
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.game-over-score-line {
+  margin-top: 6px !important;
+  color: var(--muted);
+  font-size: 18px;
+
+  strong {
+    color: var(--text);
+    font-size: 24px;
   }
 }
 
-.tile-new .tile-inner {
-  @include animation(appear 200ms ease $transition-speed);
-  @include animation-fill-mode(backwards);
+.game-over-best {
+  display: inline-block;
+  margin-top: 12px !important;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, $gold, lighten($gold, 18%), $gold);
+  background-size: 200% 100%;
+  color: #2a1a00;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  animation: shine 2.4s linear infinite;
 }
 
-@include keyframes(pop) {
-  0% {
-    @include transform(scale(0));
+@keyframes shine {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.game-over-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+// ---- Help ----
+
+.help {
+  margin-top: 26px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+
+  p { margin: 0 0 12px; }
+  strong { color: var(--text); }
+
+  a {
+    color: var(--text);
+    text-underline-offset: 3px;
   }
-
-  50% {
-    @include transform(scale(1.2));
-  }
-
-  100% {
-    @include transform(scale(1));
-  }
 }
 
-.tile-merged .tile-inner {
-  // z-index: 20;
-  // @include animation(pop 200ms ease $transition-speed);
-  // @include animation-fill-mode(backwards);
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 14px;
 }
 
-@include keyframes(drop) {
-  0% {
-    opacity: 1;
-    @include transform(scale(1));
-  }
-
-  100% {
-    opacity: 0;
-    @include transform(scale(0));
-  }
-}
-
-.tile-drop .tile-inner {
-  z-index: 20;
-  @include animation(drop 500ms ease $transition-speed);
-  @include animation-fill-mode(forwards);
-}
-
-.above-game {
-  @include clearfix;
-}
-
-.game-intro {
-  float: left;
-  line-height: 42px;
-  margin-bottom: 0;
-}
-
-.restart-button,
-.back-button {
-  @include button;
-  display: block;
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  margin-right: 3px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--glass);
+  color: var(--text);
+  font: 700 12px/18px $font;
   text-align: center;
 }
 
-.restart-button {
-  float: right;
+// ---- Small screens ----
+
+@media (max-width: 440px) {
+  .scores { gap: 6px; }
+
+  .score-box,
+  .best-box {
+    min-width: 64px;
+    padding: 6px 10px 7px;
+    .value { font-size: 21px; }
+  }
+
+  .controls { margin: 18px 0 14px; }
+
+  .size-picker button { padding: 7px 7px; }
 }
 
-.back-button {
-  float: left;
+@media (max-width: 400px) {
+  .controls { justify-content: center; }
+  .size-picker { flex: 1 1 100%; justify-content: space-between; }
+  .actions { flex: 1 1 100%; }
+  .actions .button { flex: 1; }
 }
 
-.game-explanation {
-  margin-top: 50px;
-}
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .bridge { transition: none; }
 
-@include smaller($mobile-threshold) {
-  // Redefine variables for smaller screens
-  $field-width: 280px !global;
-  $grid-spacing: 10px !global;
-  $grid-row-cells: 5 !global;
-  $tile-size: ($field-width - $grid-spacing * ($grid-row-cells + 1)) / $grid-row-cells !global;
-  $tile-border-radius: 3px !global;
-  $game-container-margin-top: 17px !global;
+  .backdrop i,
+  .title,
+  .button-restart.is-armed,
+  .game-over-best { animation: none; }
 
-  html, body {
-    font-size: 15px;
-  }
-
-  body {
-    margin: 20px 0;
-    padding: 0 20px;
-  }
-
-  h1.title {
-    font-size: 27px;
-    margin-top: 15px;
-  }
-
-  .container {
-    width: $field-width;
-    margin: 0 auto;
-  }
-
-  .score-container, .best-container {
-    margin-top: 0;
-    padding: 15px 10px;
-    min-width: 40px;
-  }
-
-  .heading {
-    margin-bottom: 10px;
-  }
-
-  // Show intro and restart button side by side
-  .game-intro {
-    width: 55%;
-    display: block;
-    box-sizing: border-box;
-    line-height: 1.65;
-  }
-
-  .restart-button {
-    width: 42%;
-    padding: 0;
-    display: block;
-    box-sizing: border-box;
-    margin-top: 2px;
-  }
-
-  // Render the game field at the right width
-  @include game-field;
-
-  // Rest of the font-size adjustments in the tile class
-  .tile .tile-inner {
-    font-size: 35px;
-  }
-
-  .game-message {
-    p {
-      font-size: 30px !important;
-      height: 30px !important;
-      line-height: 30px !important;
-      margin-top: 90px !important;
-    }
-
-    .lower {
-      margin-top: 30px !important;
-    }
-  }
+  .board-cells.is-fresh .cell { animation: none; }
+  .score-bubble { display: none; }
 }

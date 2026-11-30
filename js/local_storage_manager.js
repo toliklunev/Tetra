@@ -1,63 +1,83 @@
-window.fakeStorage = {
-  _data: {},
+// Saves the chosen board size and, for every size, the current game and the
+// best score. Falls back to memory when the browser blocks localStorage.
+(function (root) {
+  "use strict";
 
-  setItem: function (id, val) {
-    return this._data[id] = String(val);
-  },
+  var memory = {
+    data: {},
+    getItem: function (key) {
+      return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : null;
+    },
+    setItem: function (key, value) { this.data[key] = String(value); },
+    removeItem: function (key) { delete this.data[key]; }
+  };
 
-  getItem: function (id) {
-    return this._data.hasOwnProperty(id) ? this._data[id] : undefined;
-  },
-
-  removeItem: function (id) {
-    return delete this._data[id];
-  },
-
-  clear: function () {
-    return this._data = {};
+  function pickStorage() {
+    try {
+      var storage = root.localStorage;
+      storage.setItem("tetra.test", "1");
+      storage.removeItem("tetra.test");
+      return storage;
+    } catch (error) {
+      return memory;
+    }
   }
-};
 
-function LocalStorageManager() {
-  this.bestScoreKey     = "bestScore";
-  this.gameStateKey     = "gameState";
-
-  var supported = this.localStorageSupported();
-  this.storage = supported ? window.localStorage : window.fakeStorage;
-}
-
-LocalStorageManager.prototype.localStorageSupported = function () {
-  var testKey = "test";
-
-  try {
-    var storage = window.localStorage;
-    storage.setItem(testKey, "1");
-    storage.removeItem(testKey);
-    return true;
-  } catch (error) {
-    return false;
+  function LocalStorageManager() {
+    this.storage = pickStorage();
   }
-};
 
-// Best score getters/setters
-LocalStorageManager.prototype.getBestScore = function () {
-  return this.storage.getItem(this.bestScoreKey) || 0;
-};
+  LocalStorageManager.prototype.read = function (key) {
+    try {
+      var value = this.storage.getItem(key);
+      return value === null ? null : JSON.parse(value);
+    } catch (error) {
+      return null;
+    }
+  };
 
-LocalStorageManager.prototype.setBestScore = function (score) {
-  this.storage.setItem(this.bestScoreKey, score);
-};
+  LocalStorageManager.prototype.write = function (key, value) {
+    try {
+      this.storage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      // Quota exceeded or storage revoked: the game keeps working without saving.
+    }
+  };
 
-// Game state getters/setters and clearing
-LocalStorageManager.prototype.getGameState = function () {
-  var stateJSON = this.storage.getItem(this.gameStateKey);
-  return stateJSON ? JSON.parse(stateJSON) : null;
-};
+  LocalStorageManager.prototype.remove = function (key) {
+    try {
+      this.storage.removeItem(key);
+    } catch (error) { /* ignore */ }
+  };
 
-LocalStorageManager.prototype.setGameState = function (gameState) {
-  this.storage.setItem(this.gameStateKey, JSON.stringify(gameState));
-};
+  LocalStorageManager.prototype.getSize = function () {
+    return this.read("tetra.size");
+  };
 
-LocalStorageManager.prototype.clearGameState = function () {
-  this.storage.removeItem(this.gameStateKey);
-};
+  LocalStorageManager.prototype.setSize = function (size) {
+    this.write("tetra.size", size);
+  };
+
+  LocalStorageManager.prototype.getBestScore = function (size) {
+    var best = Number(this.read("tetra.best." + size));
+    return isFinite(best) && best > 0 ? best : 0;
+  };
+
+  LocalStorageManager.prototype.setBestScore = function (size, score) {
+    this.write("tetra.best." + size, score);
+  };
+
+  LocalStorageManager.prototype.getGameState = function (size) {
+    return this.read("tetra.game." + size);
+  };
+
+  LocalStorageManager.prototype.setGameState = function (size, state) {
+    this.write("tetra.game." + size, state);
+  };
+
+  LocalStorageManager.prototype.clearGameState = function (size) {
+    this.remove("tetra.game." + size);
+  };
+
+  root.LocalStorageManager = LocalStorageManager;
+})(this);

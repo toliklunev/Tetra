@@ -1,506 +1,188 @@
-function GameManager(size, colors, InputManager, Actuator, StorageManager) {
-  this.size           = size; // Size of the grid
-  this.colors         = colors;
-  this.inputManager   = new InputManager;
-  this.storageManager = new StorageManager;
-  this.actuator       = new Actuator;
+// Game state: the current board, score, undo history and saving.
+// Rules live in game_logic.js, drawing in html_actuator.js.
+(function (root) {
+  "use strict";
 
-  this.startTiles     = 2;
+  var Logic = root.TetraLogic;
+  var START_TILES = 2;
+  var MAX_COLOR = 10; // colors that have styles in main.css
 
-  this.inputManager.on("move", this.move.bind(this));
-  this.inputManager.on("goBack", this.move.bind(this, -1));
-  this.inputManager.on("restart", this.restart.bind(this));
-  this.inputManager.on("keepPlaying", this.keepPlaying.bind(this));
-  
-  this.undoStack = [];
+  function GameManager(config, storage, actuator, input) {
+    this.sizes = config.sizes;
+    this.weights = config.colorsVariability;
+    this.storage = storage;
+    this.actuator = actuator;
+    this.histories = {}; // undo stacks per board size, kept in memory
 
-  this.setup();
-}
+    input.on("move", this.move.bind(this));
+    input.on("undo", this.undo.bind(this));
+    input.on("restart", this.restart.bind(this));
+    input.on("size", this.setSize.bind(this));
 
-// Restart the game
-GameManager.prototype.restart = function () {
-  this.storageManager.clearGameState();
-  this.actuator.continueGame(); // Clear the game won/lost message
-  this.setup();
-};
-
-// Keep playing after winning (allows going over 2048)
-GameManager.prototype.keepPlaying = function () {
-  this.keepPlaying = true;
-  this.actuator.continueGame(); // Clear the game won/lost message
-};
-
-// Return true if the game is lost, or has won and the user hasn't kept playing
-GameManager.prototype.isGameTerminated = function () {
-  return this.over || (this.won && !this.keepPlaying);
-};
-
-// Set up the game
-GameManager.prototype.setup = function () {
-  var previousState = this.storageManager.getGameState();
-  
-  // Reload the game from a previous game if present
-  if (previousState) {
-    this.grid        = new Grid(previousState.grid.size,
-                                previousState.grid.cells); // Reload grid
-    this.score       = previousState.score;
-    this.over        = previousState.over;
-    this.won         = previousState.won;
-    this.keepPlaying = previousState.keepPlaying;
-  } else {
-    this.grid        = new Grid(this.size);
-    this.score       = 0;
-    this.over        = false;
-    this.won         = false;
-    this.keepPlaying = false;
-
-    // Add the initial tiles
-    this.addStartTiles();
-  }
-  
-  // Update the actuator
-  this.actuate();
-};
-
-// Set up the initial tiles to start the game with
-GameManager.prototype.addStartTiles = function () {
-  for (var i = 0; i < this.startTiles; i++) {
-    this.addRandomTile();
-  }
-};
-
-// Adds a tile in a random position
-GameManager.prototype.addRandomTile = function () {
-  if (this.grid.cellsAvailable()) {
-    
-    var total = this.colors.reduce(function(sum, current) {
-      return sum + current;
-    }, 0);
-    
-    var color;
-    var rand = Math.random() * total;
-    var sum = 0;
-    
-    for (var i = 0; i < this.colors.length; i++) {
-        sum += this.colors[i];
-        // sum = +weight_sum.toFixed(2);
-        
-        if (rand <= sum) {
-            color = i + 1;
-            break;
-        };
-    }
-    
-    var tile = new Tile(this.grid.randomAvailableCell(), color);
-    
-    var nearTiles = this.findSimilarTilesNear(tile);
-    
-    if(nearTiles.length){
-      this.addRandomTile();
-    }
-    
-    else{
-      this.grid.insertTile(tile);
-    }
-
-  }
-};
-
-// Sends the updated grid to the actuator
-GameManager.prototype.actuate = function () {
-  if (this.storageManager.getBestScore() < this.score) {
-    this.storageManager.setBestScore(this.score);
+    var saved = storage.getSize();
+    this.size = this.sizes.indexOf(saved) !== -1 ? saved : config.size;
+    this.load("init");
   }
 
-  // Clear the state when the game is over (game over only, not win)
-  if (this.over) {
-    this.storageManager.clearGameState();
-  } else {
-    this.storageManager.setGameState(this.serialize());
-  }
-
-  this.actuator.actuate(this.grid, {
-    score:      this.score,
-    over:       this.over,
-    won:        this.won,
-    bestScore:  this.storageManager.getBestScore(),
-    terminated: this.isGameTerminated()
-  });
-
-};
-
-// Represent the current game as an object
-GameManager.prototype.serialize = function () {
-  return {
-    grid:        this.grid.serialize(),
-    score:       this.score,
-    over:        this.over,
-    won:         this.won,
-    keepPlaying: this.keepPlaying
-  };
-};
-
-// Save all tile positions and remove merger info
-GameManager.prototype.prepareTiles = function () {
-  this.grid.eachCell(function (x, y, tile) {
-    if (tile) {
-      tile.merged = null;
-      tile.ahead = null;
-      tile.savePosition();
-    }
-  });
-};
-
-// Move a tile and its representation
-GameManager.prototype.moveTile = function (tile, cell) {
-  
-  this.grid.cells[tile.x][tile.y] = null;
-  this.grid.cells[cell.x][cell.y] = tile;
-  tile.updatePosition(cell);
-};
-
-// Move tiles on the grid in the specified direction
-GameManager.prototype.move = function (direction) {
-  
-  // 0: up, 1: right, 2: down, 3: left
-  var self = this;
-  
-  if (direction == -1) {
-    
-    if (this.undoStack.length > 0) {
-      
-      var prev = this.undoStack.pop();
-      
-      this.grid.cells = this.grid.empty();
-      this.score = prev.score;
-      
-      for (var i in prev.tiles) {
-        var t = prev.tiles[i];
-        var tile = new Tile({x: t.x, y: t.y}, t.color);
-        
-        tile.previousPosition = {
-          x: t.previousPosition.x,
-          y: t.previousPosition.y
-        };
-        
-        this.grid.cells[tile.x][tile.y] = tile;
-      }
-      
-      this.over = false;
-      this.won = false;
-      this.keepPlaying = false;
-
-      this.actuator.continueGame(); // Clear the game over message
-      this.actuate();
-      
-    }
-    
-    return;
-  }
-
-  if (this.isGameTerminated()){
-    return;
-  } // Don't do anything if the game's over
-
-  var cell, tile;
-  
-  var vector     = this.getVector(direction);
-  var moved      = false;
-  var droped     = false;
-  var undo       = {score: this.score, tiles: []};
-
-  // Save the current tile positions and remove merger information
-  this.prepareTiles();
-
-  // var i = 0;
-  // Traverse the grid in the right direction and move tiles
-  this.doTraversals(vector, function(x, y){
-    cell = { x: x, y: y };
-    tile = self.grid.cellContent(cell);
-    
-    // i++;
-    // setTimeout(function(){
-      
-    //   var item = document.querySelectorAll('.grid-row')[y].children[x]
-      
-    //   item.classList.add('highlight');
-      
-    //   setTimeout(function(){
-    //     item.classList.remove('highlight')
-    //   }, 1000);
-    // }, 200 * i)
-
-    if (tile) {
-      // var positions = self.findFarthestPosition(cell, vector);
-      
-      if(tile.ahead !== null){
-        var ahead = tile.ahead;
-      }
-      
-      else{
-        var asix = (vector.x == 0) ? 'x' : 'y';
-        var ahead = self.countTilesAhead(cell, vector);
-        var tilesNear = self.findSimilarTilesNear(tile, asix);
-        
-        // If have tiles near, calculate max ahead tiles
-        if(tilesNear.length){
-          var maxAhead = ahead;
-
-          tilesNear.forEach(function(nearTile){
-            var ahead = self.countTilesAhead(nearTile.tile, vector);
-            maxAhead = (maxAhead < ahead) ? ahead : maxAhead;
-          });
-          
-          tilesNear.forEach(function(nearTile){
-            nearTile.tile.ahead = maxAhead;
-          });
-
-          tile.ahead = ahead = maxAhead;
-        }
-      }
-      
-      var farthest = self.getFarthestPosition(vector, cell, ahead);
-      
-      undo.tiles.push(tile.save(farthest));
-      // self.moveTile(tile, positions.farthest);
-      self.moveTile(tile, farthest);
-
-      if (!self.positionsEqual(cell, tile)) {
-        moved = true; // The tile moved from its original cell!
-      }
-      
-    }
-  });
-
-  if (moved) {
-    var tiles  = self.grid.getTiles();
-    
-    tiles.forEach(function(tile){
-      var tilesNear = self.findSimilarTilesNear(tile);
-      
-      if(tilesNear.length > 1){
-        
-        self.score += tilesNear.length + 1;
-        
-        tile.dropOut = true;
-        droped = true;
-        // self.grid.removeTile(tile);
-        
-        tilesNear.forEach(function(nearTile){
-          nearTile.tile.dropOut = true;
-        });
-      }
-      
-      if(tilesNear.length){
-        
-        tilesNear.forEach(function(nearTile){
-          nearTile.tile.merged = nearTile.side;
-        });
-        
-      }
-    });
-    
-    this.addRandomTile();
-    
-    // Save state
-    this.undoStack.push(undo);
-
-    if (!this.movesAvailable()) {
-      this.over = true; // Game over!
-    }
-    
-    // if(droped){
-    //   setTimeout(function(){
-    //     self.move(direction);
-    //   }, 500);
-    // };
-    
-    this.actuate();
-  }
-
-};
-
-// Get the vector representing the chosen direction
-GameManager.prototype.getVector = function (direction) {
-  // Vectors representing tile movement
-  var map = {
-    0: { x: 0,  y: -1 }, // Up
-    1: { x: 1,  y: 0 },  // Right
-    2: { x: 0,  y: 1 },  // Down
-    3: { x: -1, y: 0 }   // Left
+  GameManager.prototype.history = function () {
+    if (!this.histories[this.size]) this.histories[this.size] = [];
+    return this.histories[this.size];
   };
 
-  return map[direction];
-};
-
-// Build a list of positions to traverse in the right order
-GameManager.prototype.doTraversals = function (vector, callback) {
-  
-  var traversals = { x: [], y: [] };
-
-  for (var pos = 0; pos < this.size; pos++) {
-    traversals.x.push(pos);
-    traversals.y.push(pos);
-  }
-
-  // Always traverse from the farthest cell in the chosen direction
-  if (vector.x ===  1) traversals.x = traversals.x.reverse();
-  // if (vector.y === -1) traversals.x = traversals.x.reverse();
-  if (vector.y ===  1) traversals.y = traversals.y.reverse();
-  
-  if(vector.x !== 0){
-    traversals.x.forEach(function (x) {
-      traversals.y.forEach(function (y) {
-        callback(x, y)
-      });
-    });
-  }
-  
-  else{
-    traversals.y.forEach(function (y) {
-      traversals.x.forEach(function (x) {
-        callback(x, y)
-      });
-    });
-  }
-  
-};
-
-GameManager.prototype.getFarthestPosition = function (vector, cell, ahead) {
-  
-  var farthest = {};
-  
-  if(vector.x == 0){
-    farthest.x = cell.x;
-  }
-  
-  else if(vector.x < 0){
-    farthest.x = ahead;
-  }
-  
-  else if(vector.x > 0){
-    farthest.x = this.size - ahead - 1;
-  }
-  
-  if(vector.y == 0){
-    farthest.y = cell.y;
-  }
-  
-  else if(vector.y < 0){
-    farthest.y = ahead;
-  }
-  
-  else if(vector.y > 0){
-    farthest.y = this.size - ahead - 1;
-  }
-  
-  return farthest;
-};
-
-GameManager.prototype.findFarthestPosition = function (cell, vector) {
-  var previous;
-
-  // Progress towards the vector direction until an obstacle is found
-  do {
-    previous = cell;
-    cell     = { x: previous.x + vector.x, y: previous.y + vector.y };
-  } while (this.grid.withinBounds(cell) &&
-           this.grid.cellAvailable(cell));
-
-  return {
-    farthest: previous,
-    next: cell // Used to check if a merge is required
+  // Load the saved game for the current size, or start a new one.
+  GameManager.prototype.load = function (reason) {
+    var saved = this.validState(this.storage.getGameState(this.size));
+    this.state = saved || this.freshState();
+    this.state.over = !Logic.canMove(this.size, this.state.tiles);
+    this.bestAtStart = this.storage.getBestScore(this.size);
+    this.render({ type: reason });
   };
-};
 
-
-GameManager.prototype.countTilesAhead = function (cell, vector) {
-  var previous;
-
-  // Progress towards the vector direction until an obstacle is found
-  var count = 0;
-
-  do {
-    previous = cell;
-    
-    cell     = { x: previous.x + vector.x, y: previous.y + vector.y };
-    
-    var tile = this.grid.cellContent(cell);
-    
-    if(tile){
-      
-      // console.log(tile);
-      count++;
-      
-      if(tile.ahead){
-        count += tile.ahead;
-        break;
+  GameManager.prototype.freshState = function () {
+    var state = { tiles: [], score: 0, over: false, nextId: 1 };
+    for (var i = 0; i < START_TILES; i++) {
+      var spawn = Logic.chooseSpawn(this.size, state.tiles, this.weights);
+      if (spawn) {
+        state.tiles.push({ id: state.nextId++, x: spawn.x, y: spawn.y, color: spawn.color });
       }
     }
-    
-  } while (this.grid.withinBounds(cell));
+    return state;
+  };
 
-  return count;
-};
+  GameManager.prototype.validState = function (state) {
+    var size = this.size;
+    if (!state || !Array.isArray(state.tiles) || state.over) return null;
 
+    var taken = {};
+    var ok = state.tiles.every(function (t) {
+      var valid = t && Number.isInteger(t.id) && Number.isInteger(t.x) && Number.isInteger(t.y) &&
+        t.x >= 0 && t.y >= 0 && t.x < size && t.y < size &&
+        Number.isInteger(t.color) && t.color >= 1 && t.color <= MAX_COLOR &&
+        !taken[t.x + ":" + t.y];
+      taken[t.x + ":" + t.y] = true;
+      return valid;
+    });
+    if (!ok) return null;
 
-GameManager.prototype.findSimilarTilesNear = function (tile, asix) {
-  var nearTiles = [];
-  var self = this;
-  var cells = this.grid.getCellsNear(tile, asix);
-  
-  cells.forEach(function (cell, i) {
-    var nearTile = self.grid.cellContent(cell);
-  
-    if(nearTile && nearTile.color === tile.color){
-      
-      var side = self.getSide(i);
-      
-      nearTiles.push({tile: nearTile, side: side});
+    var maxId = state.tiles.reduce(function (m, t) { return Math.max(m, t.id); }, 0);
+    return {
+      tiles: state.tiles.map(function (t) { return { id: t.id, x: t.x, y: t.y, color: t.color }; }),
+      score: Number.isFinite(state.score) && state.score > 0 ? state.score : 0,
+      over: false,
+      nextId: maxId + 1
     };
-  });
-  
-  return nearTiles;
-};
+  };
 
-GameManager.prototype.getSide = function (i) {
-  var sides = ['right', 'left', 'bottom', 'top'];
-  return sides[i];
-};
+  GameManager.prototype.move = function (direction) {
+    var state = this.state;
+    if (state.over) return;
 
-GameManager.prototype.movesAvailable = function () {
-  // return this.grid.cellsAvailable() || this.tileMatchesAvailable();
-  return this.grid.cellsAvailable();
-};
-
-// Check for available matches between tiles (more expensive check)
-GameManager.prototype.tileMatchesAvailable = function () {
-  var self = this;
-
-  var tile;
-
-  for (var x = 0; x < this.size; x++) {
-    for (var y = 0; y < this.size; y++) {
-      tile = this.grid.cellContent({ x: x, y: y });
-
-      if (tile) {
-        for (var direction = 0; direction < 4; direction++) {
-          var vector = self.getVector(direction);
-          var cell   = { x: x + vector.x, y: y + vector.y };
-
-          var other  = self.grid.cellContent(cell);
-
-          if (other && other.color === tile.color) {
-            return true; // These two tiles can be merged
-          }
-        }
-      }
+    var positions = Logic.slide(this.size, state.tiles, direction);
+    if (!Logic.moved(state.tiles, positions)) {
+      this.actuator.nudge(direction);
+      return;
     }
-  }
 
-  return false;
-};
+    this.history().push(this.snapshot());
 
-GameManager.prototype.positionsEqual = function (first, second) {
-  return first.x === second.x && first.y === second.y;
-};
+    var slid = state.tiles.map(function (t) {
+      var p = positions.get(t.id);
+      return { id: t.id, x: p.x, y: p.y, color: t.color };
+    });
+
+    var groups = Logic.findGroups(this.size, slid).map(function (tiles) {
+      return { tiles: tiles, color: tiles[0].color, points: Logic.groupPoints(tiles.length) };
+    });
+    var cleared = new Set();
+    groups.forEach(function (g) {
+      g.tiles.forEach(function (t) { cleared.add(t.id); });
+    });
+
+    var tiles = slid.filter(function (t) { return !cleared.has(t.id); });
+    var points = groups.reduce(function (s, g) { return s + g.points; }, 0);
+
+    var spawn = Logic.chooseSpawn(this.size, tiles, this.weights);
+    var spawned = null;
+    if (spawn) {
+      spawned = { id: state.nextId++, x: spawn.x, y: spawn.y, color: spawn.color };
+      tiles.push(spawned);
+    }
+
+    state.tiles = tiles;
+    state.score += points;
+    state.over = !Logic.canMove(this.size, tiles);
+
+    this.render({
+      type: "move",
+      direction: direction,
+      slid: slid,
+      groups: groups,
+      spawned: spawned,
+      points: points
+    });
+  };
+
+  GameManager.prototype.snapshot = function () {
+    return {
+      tiles: this.state.tiles.map(function (t) { return { id: t.id, x: t.x, y: t.y, color: t.color }; }),
+      score: this.state.score
+    };
+  };
+
+  GameManager.prototype.undo = function () {
+    var previous = this.history().pop();
+    if (!previous) {
+      this.actuator.nudge(null);
+      return;
+    }
+    this.state.tiles = previous.tiles;
+    this.state.score = previous.score;
+    this.state.over = false;
+    this.render({ type: "undo" });
+  };
+
+  GameManager.prototype.restart = function () {
+    this.histories[this.size] = [];
+    this.storage.clearGameState(this.size);
+    this.state = this.freshState();
+    this.bestAtStart = this.storage.getBestScore(this.size);
+    this.render({ type: "new" });
+  };
+
+  GameManager.prototype.setSize = function (size) {
+    if (size === this.size || this.sizes.indexOf(size) === -1) return;
+    this.size = size;
+    this.storage.setSize(size);
+    this.load("resize");
+  };
+
+  GameManager.prototype.render = function (info) {
+    var state = this.state;
+    var best = this.storage.getBestScore(this.size);
+
+    if (state.score > best) {
+      best = state.score;
+      this.storage.setBestScore(this.size, best);
+    }
+
+    if (state.over) {
+      this.storage.clearGameState(this.size);
+    } else {
+      this.storage.setGameState(this.size, state);
+    }
+
+    info.size = this.size;
+    info.sizes = this.sizes;
+    info.tiles = state.tiles;
+    info.score = state.score;
+    info.best = best;
+    info.newBest = state.score > 0 && state.score > this.bestAtStart;
+    info.over = state.over;
+    info.canUndo = this.history().length > 0;
+    info.inProgress = info.canUndo || state.score > 0;
+
+    this.actuator.render(info);
+  };
+
+  root.GameManager = GameManager;
+})(this);

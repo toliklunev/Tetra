@@ -1,98 +1,85 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Tetra</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="A color-matching puzzle: slide the tiles, line up three of one color to clear them, and don't let the board fill up.">
+  <meta name="theme-color" content="#1a1030">
 
-  <link href="style/main.css" rel="stylesheet" type="text/css">
-  <link rel="shortcut icon" href="favicon.ico">
+  <meta property="og:title" content="Tetra">
+  <meta property="og:description" content="Slide the tiles, line up three of one color to clear them, and don't let the board fill up.">
+  <meta property="og:image" content="https://toliklunev.github.io/Tetra/meta/screenshot.png">
+  <meta property="og:type" content="website">
+
+  <link href="style/main.css" rel="stylesheet">
+  <link rel="icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="meta/apple-touch-icon.png">
-  <link rel="apple-touch-startup-image" href="meta/apple-touch-startup-image-640x1096.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)"> <!-- iPhone 5+ -->
-  <link rel="apple-touch-startup-image" href="meta/apple-touch-startup-image-640x920.png"  media="(device-width: 320px) and (device-height: 480px) and (-webkit-device-pixel-ratio: 2)"> <!-- iPhone, retina -->
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-
-  <meta name="HandheldFriendly" content="True">
-  <meta name="MobileOptimized" content="320">
-  <meta name="viewport" content="width=device-width, target-densitydpi=160dpi, initial-scale=1.0, maximum-scale=1, user-scalable=no, minimal-ui">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
-  <div class="container">
-    <div class="heading">
+  <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <main class="container">
+    <header class="heading">
       <h1 class="title">Tetra</h1>
-      <div class="scores-container">
-        <div class="score-container">0</div>
-        <div class="best-container">0</div>
+      <div class="scores" aria-live="polite">
+        <div class="score-box"><span class="label">Score</span><span class="value">0</span></div>
+        <div class="best-box"><span class="label">Best</span><span class="value">0</span></div>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="size-picker" role="group" aria-label="Board size"></div>
+      <div class="actions">
+        <button type="button" class="button" data-action="undo" title="Undo (Z)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+          <span>Undo</span>
+        </button>
+        <button type="button" class="button button-restart" data-action="restart" title="New game (R)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="restart-label">New game</span>
+          <span class="restart-confirm">Sure?</span>
+        </button>
       </div>
     </div>
 
-    <div class="above-game">
-      <a class="back-button">Back</a>
-      <a class="restart-button">New Game</a>
-    </div>
+    <div class="board" role="application" aria-label="Game board">
+      <div class="board-cells"></div>
+      <div class="board-tiles"></div>
+      <div class="board-fx" aria-hidden="true"></div>
 
-    <div class="game-container">
-      <div class="game-message">
-        <p></p>
-        <div class="lower">
-          <a class="keep-playing-button">Keep going</a>
-          <a class="retry-button">Try again</a>
+      <div class="game-over" aria-hidden="true">
+        <div class="game-over-card">
+          <p class="game-over-title">Game over</p>
+          <p class="game-over-score-line">Score <strong class="game-over-score">0</strong></p>
+          <p class="game-over-best" hidden>New best!</p>
+          <div class="game-over-actions">
+            <button type="button" class="button" data-action="undo">Undo</button>
+            <button type="button" class="button button-primary" data-action="restart-now">Try again</button>
+          </div>
         </div>
-      </div>
-
-      <div class="grid-container">
-        <div class="grid-row">
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-        </div>
-        <div class="grid-row">
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-        </div>
-        <div class="grid-row">
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-        </div>
-        <div class="grid-row">
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-        </div>
-        <div class="grid-row">
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-        </div>
-      </div>
-
-      <div class="tile-container">
-
       </div>
     </div>
-    
-  </div>
 
-  <script src="js/bind_polyfill.js"></script>
-  <script src="js/classlist_polyfill.js"></script>
-  <script src="js/animframe_polyfill.js"></script>
+    <section class="help">
+      <p><strong>How to play.</strong> Every move slides all tiles to the wall. Tiles of one color that touch stick together. Make a tile touch two of its own color, and the whole group bursts. Bigger groups score more. The game ends when no tile can move.</p>
+      <p class="keys">
+        <span><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or swipe: move</span>
+        <span><kbd>Z</kbd> undo</span>
+        <span><kbd>R</kbd> new game</span>
+        <span><kbd>4</kbd>–<kbd>8</kbd> board size</span>
+      </p>
+      <p class="source"><a href="https://github.com/toliklunev/Tetra">Source on GitHub</a></p>
+    </section>
+  </main>
+
+  <script src="js/game_logic.js"></script>
+  <script src="js/local_storage_manager.js"></script>
   <script src="js/keyboard_input_manager.js"></script>
   <script src="js/html_actuator.js"></script>
-  <script src="js/grid.js"></script>
-  <script src="js/tile.js"></script>
-  <script src="js/local_storage_manager.js"></script>
   <script src="js/game_manager.js"></script>
   <script src="js/application.js"></script>
 </body>

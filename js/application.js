@@ -1,30 +1,63 @@
-// Wait till the browser is ready to render the game (avoids glitches)
-window.requestAnimationFrame(function () {
-  // new GameManager(5, [0.3, 0.22, 0.18, 0.15, 0.1, 0.05], KeyboardInputManager, HTMLActuator, LocalStorageManager);
-  
-  loadJSON('inicialization.json', function(res){
-    
-    new GameManager(
-      res.size,
-      res.colorsVariability,
-      KeyboardInputManager,
-      HTMLActuator,
-      LocalStorageManager
-    );
-  });
-});
+// Reads inicialization.json and starts the game. If the file can't be read
+// (for example when index.html is opened straight from disk), the defaults
+// below are used.
+(function (root) {
+  "use strict";
 
-function loadJSON(file, callback) {
-  var xobj = new XMLHttpRequest();
-  
-  xobj.overrideMimeType("application/json");
-  xobj.open('GET', file, true); // Replace 'my_data' with the path to your file
-  
-  xobj.onreadystatechange = function () {
-    if (xobj.readyState == 4 && xobj.status == "200") {
-      // Required use of an anonymous callback as .open will NOT return a value but simply returns undefined in asynchronous mode
-      callback(JSON.parse(xobj.responseText));
-    }
+  var DEFAULTS = {
+    size: 5,
+    sizes: [4, 5, 6, 7, 8],
+    colorsVariability: [5, 3, 2, 1.5, 1, 1]
   };
-  xobj.send(null);
-}
+
+  function sanitize(config) {
+    var result = {
+      size: DEFAULTS.size,
+      sizes: DEFAULTS.sizes.slice(),
+      colorsVariability: DEFAULTS.colorsVariability.slice()
+    };
+    if (!config) return result;
+
+    if (Array.isArray(config.sizes)) {
+      var sizes = config.sizes.filter(function (n) {
+        return Number.isInteger(n) && n >= 3 && n <= 10;
+      });
+      if (sizes.length) result.sizes = sizes;
+    }
+    if (Number.isInteger(config.size) && result.sizes.indexOf(config.size) !== -1) {
+      result.size = config.size;
+    } else if (result.sizes.indexOf(result.size) === -1) {
+      result.size = result.sizes[0];
+    }
+    if (Array.isArray(config.colorsVariability)) {
+      var weights = config.colorsVariability.slice(0, 10).map(Number);
+      if (weights.length && weights.every(function (w) { return w >= 0; }) &&
+          weights.some(function (w) { return w > 0; })) {
+        result.colorsVariability = weights;
+      }
+    }
+    return result;
+  }
+
+  function start(config) {
+    var input = new root.KeyboardInputManager({
+      board: document.querySelector(".board"),
+      restartButton: document.querySelector("[data-action=restart]")
+    });
+    root.tetraInput = input;
+    root.tetraGame = new root.GameManager(
+      sanitize(config),
+      new root.LocalStorageManager(),
+      new root.HTMLActuator(),
+      input
+    );
+  }
+
+  var loaded = typeof fetch === "function" && location.protocol !== "file:" ?
+    fetch("inicialization.json", { cache: "no-cache" })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .catch(function () { return null; }) :
+    Promise.resolve(null);
+
+  loaded.then(start);
+})(this);
