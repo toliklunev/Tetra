@@ -189,7 +189,8 @@ GameManager.prototype.move = function (direction) {
       this.over = false;
       this.won = false;
       this.keepPlaying = false;
-      
+
+      this.actuator.continueGame(); // Clear the game over message
       this.actuate();
       
     }

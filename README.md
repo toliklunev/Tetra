@@ -25,7 +25,7 @@ A color-matching puzzle on a 5×5 board. Slide the tiles, line up three of the s
 | Undo a move | `Z` | **Back** button |
 | New game | `R` | **New Game** button |
 
-You can undo as many moves in a row as you like. The current game and your best score are saved in the browser (`localStorage`); the undo history resets when you reload the page.
+You can undo as many moves in a row as you like, even after the game is over. The current game and your best score are saved in the browser (`localStorage`); the undo history resets when you reload the page.
 
 ## Running locally
 
