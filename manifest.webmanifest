@@ -1,0 +1,17 @@
+{
+  "name": "Tetra",
+  "short_name": "Tetra",
+  "description": "A color-matching puzzle: slide the tiles, line up three of one color to clear them, and don't let the board fill up.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#322949",
+  "theme_color": "#322949",
+  "icons": [
+    { "src": "meta/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "meta/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "meta/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "meta/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,5 +1,6 @@
 // Keyboard, swipes (touch or mouse drag on the board) and buttons.
-// Emits: move(direction), undo(), restart(), size(n).
+// Emits: move(direction), undo(), restart(), restart-now(), cancel(),
+// size(n), toggle(name), install().
 (function (root) {
   "use strict";
 
@@ -10,14 +11,10 @@
   };
 
   var SWIPE_THRESHOLD = 24; // px
-  var CONFIRM_TIMEOUT = 3000; // ms to press "New game" a second time
 
   function KeyboardInputManager(options) {
     this.events = {};
     this.board = options.board;
-    this.restartButton = options.restartButton;
-    this.needsConfirm = function () { return false; };
-    this.armedUntil = 0;
     this.listen();
   }
 
@@ -29,39 +26,20 @@
     (this.events[event] || []).forEach(function (callback) { callback(data); });
   };
 
-  // "New game" asks for a second press while a game is in progress, so a
-  // stray R key or tap doesn't throw the game away.
-  KeyboardInputManager.prototype.requestRestart = function () {
-    var self = this;
-    var now = Date.now();
-    if (!this.needsConfirm() || now < this.armedUntil) {
-      this.disarm();
-      this.emit("restart");
-      return;
-    }
-    this.armedUntil = now + CONFIRM_TIMEOUT;
-    this.restartButton.classList.add("is-armed");
-    clearTimeout(this.armTimer);
-    this.armTimer = setTimeout(function () { self.disarm(); }, CONFIRM_TIMEOUT);
-  };
-
-  KeyboardInputManager.prototype.disarm = function () {
-    this.armedUntil = 0;
-    clearTimeout(this.armTimer);
-    this.restartButton.classList.remove("is-armed");
-  };
-
   KeyboardInputManager.prototype.listen = function () {
     var self = this;
 
     document.addEventListener("keydown", function (event) {
+      self.emit("gesture");
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       var target = event.target;
       if (target && (target.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName))) return;
 
       var key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
 
-      if (KEYS.hasOwnProperty(key)) {
+      if (key === "Escape") {
+        self.emit("cancel");
+      } else if (KEYS.hasOwnProperty(key)) {
         event.preventDefault();
         self.emit("move", KEYS[key]);
       } else if (key === "z" || key === "Backspace") {
@@ -69,35 +47,42 @@
         self.emit("undo");
       } else if (key === "r") {
         event.preventDefault();
-        self.requestRestart();
+        self.emit("restart");
+      } else if (key === "m") {
+        self.emit("toggle", "sound");
       } else if (/^[3-9]$/.test(key)) {
         self.emit("size", Number(key));
       }
     });
 
     document.addEventListener("click", function (event) {
+      // A click on the dimmed area around the "New game?" card cancels it.
+      if (event.target.classList && event.target.classList.contains("confirm")) {
+        self.emit("cancel");
+        return;
+      }
+
       var button = event.target.closest("[data-action]");
       if (!button || button.disabled) return;
 
       var action = button.getAttribute("data-action");
-      if (action === "undo") {
-        self.emit("undo");
-      } else if (action === "restart") {
-        self.requestRestart();
-      } else if (action === "restart-now") {
-        self.disarm();
-        self.emit("restart");
-      } else if (action === "size") {
+      if (action === "size") {
         self.emit("size", Number(button.getAttribute("data-size")));
+      } else if (action === "toggle") {
+        self.emit("toggle", button.getAttribute("data-setting"));
+      } else {
+        self.emit(action);
       }
     });
+
+    document.addEventListener("pointerdown", function () { self.emit("gesture"); }, true);
 
     // Swipes: pointer events cover touch, pen and mouse drag.
     var start = null;
 
     this.board.addEventListener("pointerdown", function (event) {
       if (!event.isPrimary || event.button > 0) return;
-      if (event.target.closest("button, .game-over")) return;
+      if (event.target.closest("button, .dialog")) return;
       start = { x: event.clientX, y: event.clientY, id: event.pointerId };
       try { self.board.setPointerCapture(event.pointerId); } catch (e) { /* ignore */ }
       event.preventDefault();

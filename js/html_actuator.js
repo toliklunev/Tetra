@@ -13,7 +13,10 @@
   var CHARGE = 110;    // ms a group glows before it bursts
   var OVER_DELAY = 650;
 
-  function HTMLActuator() {
+  var silent = { play: function () {}, vibrate: function () {} };
+
+  function HTMLActuator(sound) {
+    this.sound = sound || silent;
     this.board = document.querySelector(".board");
     this.cellLayer = document.querySelector(".board-cells");
     this.tileLayer = document.querySelector(".board-tiles");
@@ -21,12 +24,16 @@
     this.overlay = document.querySelector(".game-over");
     this.overlayScore = document.querySelector(".game-over-score");
     this.overlayBest = document.querySelector(".game-over-best");
+    this.confirm = document.querySelector(".confirm");
+    this.confirmScore = document.querySelector(".confirm-score");
     this.scoreBox = document.querySelector(".score-box");
     this.scoreValue = document.querySelector(".score-box .value");
     this.bestBox = document.querySelector(".best-box");
     this.bestValue = document.querySelector(".best-box .value");
-    this.undoButton = document.querySelector("[data-action=undo]");
+    this.nextBox = document.querySelector(".next-tiles");
+    this.undoButton = document.querySelector(".controls [data-action=undo]");
     this.sizePicker = document.querySelector(".size-picker");
+    this.rule = document.querySelector(".rule");
 
     this.tiles = new Map();    // id -> element
     this.bridges = new Map();  // "a-b" -> element
@@ -34,6 +41,7 @@
     this.timers = [];
     this.size = 0;
     this.shownScore = 0;
+    this.shownNext = "";
     this.lastSizes = null;
 
     var motion = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)");
@@ -73,7 +81,7 @@
   };
 
   HTMLActuator.prototype.animate = function (el, keyframes, options) {
-    if (this.reduced || !el.animate) return null;
+    if (this.reduced || !el || !el.animate) return null;
     return el.animate(keyframes, options);
   };
 
@@ -138,15 +146,35 @@
     var key = sizes.join(",");
     if (this.lastSizes !== key) {
       this.lastSizes = key;
-      var html = sizes.map(function (n) {
+      this.sizePicker.innerHTML = sizes.map(function (n) {
         return '<button type="button" data-action="size" data-size="' + n + '">' +
           n + "<span>×</span>" + n + "</button>";
       }).join("");
-      this.sizePicker.innerHTML = html;
     }
     Array.prototype.forEach.call(this.sizePicker.children, function (button) {
       var active = Number(button.getAttribute("data-size")) === current;
       button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  };
+
+  // "Next": the color of the tile (or two tiles) that come after the move.
+  HTMLActuator.prototype.setNext = function (colors, delay) {
+    var self = this;
+    var key = colors.join(",");
+    if (key === this.shownNext) return;
+    this.shownNext = key;
+    this.later(delay, function () {
+      self.nextBox.classList.toggle("is-double", colors.length > 1);
+      self.nextBox.setAttribute("aria-label", "Next: " + (colors.length > 1 ? "two tiles" : "one tile"));
+      self.nextBox.replaceChildren.apply(self.nextBox, colors.map(function (color, i) {
+        var tile = document.createElement("span");
+        tile.className = "tile-inner c-" + color;
+        self.animate(tile, [
+          { transform: "scale(.7)", opacity: 0 },
+          { transform: "scale(1)", opacity: 1 }
+        ], { duration: 180, delay: i * 60, easing: "ease-out", fill: "backwards" });
+        return tile;
+      }));
     });
   };
 
@@ -166,23 +194,16 @@
 
   HTMLActuator.prototype.popIn = function (el, delay) {
     this.animate(el.firstElementChild, [
-      { transform: "scale(0)", opacity: 0 },
-      { transform: "scale(1.12)", opacity: 1, offset: 0.6 },
+      { transform: "scale(.6)", opacity: 0 },
       { transform: "scale(1)", opacity: 1 }
-    ], { duration: 260, delay: delay || 0, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "backwards" });
-  };
-
-  HTMLActuator.prototype.squash = function (el, direction) {
-    var horizontal = direction === 1 || direction === 3;
-    var squeezed = horizontal ? "scale(.86, 1.08)" : "scale(1.08, .86)";
-    this.animate(el.firstElementChild, [
-      { transform: "scale(1)" },
-      { transform: squeezed, offset: 0.4 },
-      { transform: "scale(1)" }
-    ], { duration: 190, delay: SLIDE * 0.75, easing: "ease-out" });
+    ], { duration: 180, delay: delay || 0, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" });
   };
 
   // ---- glued pairs ----------------------------------------------------------
+  // A pair is drawn as one piece: a filler of the same color fills the gap
+  // between the two tiles (and their rounded corners on that side).
+
+  var GLUE = ["is-glued-top", "is-glued-bottom", "is-glued-left", "is-glued-right"];
 
   function pairKey(a, b) {
     return a.id < b.id ? a.id + "-" + b.id : b.id + "-" + a.id;
@@ -195,6 +216,32 @@
     el.appendChild(document.createElement("div")).className = "bridge-inner";
     this.tileLayer.insertBefore(el, this.tileLayer.firstChild);
     return el;
+  };
+
+  // Glued tiles hand their glow to the backing under the pair, and a
+  // vertical pair shares one light gradient (see .is-glued-* in main.scss),
+  // so the pair reads as a single piece.
+  HTMLActuator.prototype.applyGlue = function (pairs, delay) {
+    var self = this;
+    var side = new Map();
+    var partners = new Map();
+    pairs.forEach(function (p) {
+      partners.set(p[0].id, (partners.get(p[0].id) || 0) + 1);
+      partners.set(p[1].id, (partners.get(p[1].id) || 0) + 1);
+      var vertical = p[0].x === p[1].x;
+      var first = vertical ? (p[0].y < p[1].y ? p[0] : p[1]) : (p[0].x < p[1].x ? p[0] : p[1]);
+      var second = first === p[0] ? p[1] : p[0];
+      side.set(first.id, vertical ? "is-glued-bottom" : "is-glued-right");
+      side.set(second.id, vertical ? "is-glued-top" : "is-glued-left");
+    });
+
+    this.tiles.forEach(function (el, id) {
+      var want = partners.get(id) === 1 ? side.get(id) : undefined;
+      var has = GLUE.filter(function (c) { return el.classList.contains(c); })[0];
+      if (want === has) return;
+      if (has) el.classList.remove(has);
+      if (want) self.later(delay, function () { el.classList.add(want); });
+    });
   };
 
   // Show bridges for `pairs`; bridges not in the list fade away.
@@ -210,21 +257,29 @@
         return;
       }
       self.bridges.delete(key);
-      self.kill(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 120 });
+      self.kill(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 100 });
     });
 
-    wanted.forEach(function (pair, key) {
+    this.applyGlue(pairs, delay);
+    this.addBridges(pairs, delay);
+  };
+
+  // Add bridges for pairs that don't have one yet; they grow in after `delay`.
+  HTMLActuator.prototype.addBridges = function (pairs, delay) {
+    var self = this;
+    pairs.forEach(function (pair) {
+      var key = pairKey(pair[0], pair[1]);
       if (self.bridges.has(key)) return;
       var el = self.makeBridge(pair[0], pair[1]);
       self.bridges.set(key, el);
       el.classList.add("is-waiting");
       self.later(delay, function () {
         el.classList.remove("is-waiting");
+        var axis = el.classList.contains("is-h") ? "scaleX" : "scaleY";
         self.animate(el.firstElementChild, [
-          { transform: "scale(0)" },
-          { transform: "scale(1.15)", offset: 0.6 },
-          { transform: "scale(1)" }
-        ], { duration: 220, easing: "ease-out" });
+          { transform: axis + "(0)" },
+          { transform: axis + "(1)" }
+        ], { duration: 200, easing: "ease-out" });
       });
     });
   };
@@ -233,8 +288,7 @@
 
   HTMLActuator.prototype.burst = function (group, els) {
     var self = this;
-    var rect = this.board.getBoundingClientRect();
-    var side = rect.width;
+    var side = this.board.getBoundingClientRect().width;
 
     els.forEach(function (el) {
       self.dying.add(el);
@@ -244,9 +298,9 @@
         self.animate(el.firstElementChild, [{ opacity: 1 }, { opacity: 0 }],
           { duration: 50, fill: "forwards" }) :
         self.animate(el.firstElementChild, [
-          { transform: "scale(1.12)", filter: "brightness(1.6)", opacity: 1 },
-          { transform: "scale(.2)", filter: "brightness(2)", opacity: 0 }
-        ], { duration: 170, easing: "cubic-bezier(.5,0,.9,.4)", fill: "forwards" });
+          { transform: "scale(1)", filter: "brightness(1.25)", opacity: 1 },
+          { transform: "scale(.7)", filter: "brightness(1.4)", opacity: 0 }
+        ], { duration: 200, easing: "ease-in", fill: "forwards" });
       var done = function () {
         self.dying.delete(el);
         el.remove();
@@ -262,88 +316,97 @@
       cx += c.x;
       cy += c.y;
       cell = c.cell;
-      for (var i = 0; i < 10; i++) self.particle(c, t.color, side);
+      for (var i = 0; i < 4; i++) self.particle(c, t.color, side);
     });
     cx /= group.tiles.length;
     cy /= group.tiles.length;
 
-    // Shock ring
-    var ring = document.createElement("div");
-    ring.className = "ring c-" + group.color;
-    ring.style.left = cx * 100 + "%";
-    ring.style.top = cy * 100 + "%";
-    ring.style.width = ring.style.height = cell * 100 + "%";
-    this.fxLayer.appendChild(ring);
-    var spread = 1.6 + group.tiles.length * 0.35;
-    ring.animate([
-      { transform: "translate(-50%, -50%) scale(.4)", opacity: 0.9 },
-      { transform: "translate(-50%, -50%) scale(" + spread + ")", opacity: 0 }
-    ], { duration: 520, easing: "cubic-bezier(.2,.7,.3,1)" }).onfinish = function () { ring.remove(); };
+    this.floatText("+" + group.points, "points", cx, cy, Math.max(15, cell * side * 0.3), 0);
+  };
 
-    // Floating points
+  HTMLActuator.prototype.floatText = function (text, className, x, y, fontSize, delay) {
     var label = document.createElement("div");
-    label.className = "points c-" + group.color;
-    label.textContent = "+" + group.points;
-    label.style.left = cx * 100 + "%";
-    label.style.top = cy * 100 + "%";
-    label.style.fontSize = Math.max(16, cell * side * (0.38 + group.tiles.length * 0.03)) + "px";
+    label.className = className;
+    label.textContent = text;
+    label.style.left = x * 100 + "%";
+    label.style.top = y * 100 + "%";
+    label.style.fontSize = fontSize + "px";
     this.fxLayer.appendChild(label);
     label.animate([
-      { transform: "translate(-50%, -50%) scale(.4)", opacity: 0 },
-      { transform: "translate(-50%, -80%) scale(1.15)", opacity: 1, offset: 0.25 },
-      { transform: "translate(-50%, -170%) scale(1)", opacity: 0 }
-    ], { duration: 900, easing: "cubic-bezier(.2,.7,.3,1)" }).onfinish = function () { label.remove(); };
+      { transform: "translate(-50%, -50%)", opacity: 0 },
+      { transform: "translate(-50%, -70%)", opacity: 1, offset: 0.2 },
+      { transform: "translate(-50%, -90%)", opacity: 1, offset: 0.65 },
+      { transform: "translate(-50%, -130%)", opacity: 0 }
+    ], { duration: 900, delay: delay, easing: "ease-out", fill: "backwards" })
+      .onfinish = function () { label.remove(); };
   };
 
   HTMLActuator.prototype.particle = function (center, color, side) {
     var p = document.createElement("div");
     p.className = "particle c-" + color;
-    var size = center.cell * (0.12 + Math.random() * 0.18);
+    var size = center.cell * (0.06 + Math.random() * 0.08);
     p.style.width = p.style.height = size * 100 + "%";
     p.style.left = center.x * 100 + "%";
     p.style.top = center.y * 100 + "%";
     this.fxLayer.appendChild(p);
 
     var angle = Math.random() * Math.PI * 2;
-    var dist = center.cell * side * (0.7 + Math.random() * 1.1);
+    var dist = center.cell * side * (0.35 + Math.random() * 0.45);
     var dx = Math.cos(angle) * dist;
-    var dy = Math.sin(angle) * dist - center.cell * side * 0.25;
-    var spin = (Math.random() - 0.5) * 540;
+    var dy = Math.sin(angle) * dist;
+    var spin = (Math.random() - 0.5) * 180;
 
     p.animate([
       { transform: "translate(-50%, -50%) rotate(0deg) scale(1)", opacity: 1 },
-      { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) rotate(" + spin + "deg) scale(.3)", opacity: 0 }
-    ], { duration: 520 + Math.random() * 320, easing: "cubic-bezier(.15,.75,.35,1)" }).onfinish = function () { p.remove(); };
-  };
-
-  HTMLActuator.prototype.shake = function (strength) {
-    var s = Math.min(10, 3 + strength);
-    this.animate(this.board, [
-      { transform: "translate(0, 0)" },
-      { transform: "translate(" + -s + "px, " + s / 2 + "px)" },
-      { transform: "translate(" + s * 0.8 + "px, " + -s / 3 + "px)" },
-      { transform: "translate(" + -s / 2 + "px, " + -s / 4 + "px)" },
-      { transform: "translate(" + s / 4 + "px, " + s / 4 + "px)" },
-      { transform: "translate(0, 0)" }
-    ], { duration: 320, easing: "ease-out" });
+      { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) rotate(" + spin + "deg) scale(.6)", opacity: 0 }
+    ], { duration: 420 + Math.random() * 200, easing: "cubic-bezier(.2,.7,.3,1)" }).onfinish = function () { p.remove(); };
   };
 
   // Nothing moved: bump the board toward the pressed direction (or shake
-  // sideways when there is nothing to undo).
+  // the Undo button when there is nothing to undo).
   HTMLActuator.prototype.nudge = function (direction) {
+    this.sound.play("bump");
     if (direction === null || direction === undefined) {
       this.animate(this.undoButton, [
-        { transform: "translateX(0)" }, { transform: "translateX(-5px)" },
-        { transform: "translateX(4px)" }, { transform: "translateX(0)" }
+        { transform: "translateX(0)" }, { transform: "translateX(-3px)" },
+        { transform: "translateX(3px)" }, { transform: "translateX(0)" }
       ], { duration: 240 });
       return;
     }
     var v = Logic.VECTORS[direction];
     this.animate(this.board, [
       { transform: "translate(0, 0)" },
-      { transform: "translate(" + v.x * 6 + "px, " + v.y * 6 + "px)" },
+      { transform: "translate(" + v.x * 4 + "px, " + v.y * 4 + "px)" },
       { transform: "translate(0, 0)" }
     ], { duration: 180, easing: "ease-out" });
+  };
+
+  // ---- dialogs --------------------------------------------------------------
+
+  HTMLActuator.prototype.showDialog = function (el, focus) {
+    el.classList.add("is-visible");
+    el.setAttribute("aria-hidden", "false");
+    if (focus) {
+      var button = el.querySelector(".button-primary");
+      if (button) button.focus({ preventScroll: true });
+    }
+  };
+
+  HTMLActuator.prototype.hideDialog = function (el) {
+    if (el.contains(document.activeElement)) document.activeElement.blur();
+    el.classList.remove("is-visible");
+    el.setAttribute("aria-hidden", "true");
+  };
+
+  HTMLActuator.prototype.showConfirm = function (score) {
+    this.confirmScore.textContent = score;
+    this.board.classList.add("is-dimmed");
+    this.showDialog(this.confirm, true);
+  };
+
+  HTMLActuator.prototype.hideConfirm = function () {
+    this.board.classList.remove("is-dimmed");
+    this.hideDialog(this.confirm);
   };
 
   // ---- score ----------------------------------------------------------------
@@ -365,10 +428,6 @@
       bubble.textContent = "+" + (score - from);
       self.scoreBox.appendChild(bubble);
       bubble.addEventListener("animationend", function () { bubble.remove(); });
-
-      self.animate(self.scoreBox, [
-        { transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }
-      ], { duration: 260, easing: "ease-out" });
 
       var started = performance.now();
       var duration = 380;
@@ -393,42 +452,41 @@
 
     if (info.size !== this.size) this.buildBoard(info.size);
     this.buildSizePicker(info.sizes, info.size);
+    this.rule.innerHTML = "Groups of <strong>" + info.group + "</strong> burst · <strong>" +
+      info.colors + "</strong> colors";
 
-    var clearDelay = 0;
-    var spawnDelay = 0;
+    var timing = { clear: 0, spawn: 0 };
 
     if (fullRedraw) {
       this.redrawAll(info);
+      if (type === "new") this.sound.play("new");
     } else if (type === "move") {
-      clearDelay = this.renderMove(info);
-      spawnDelay = info.groups.length ? SLIDE + CHARGE : SLIDE;
+      timing = this.renderMove(info);
     } else if (type === "undo") {
       this.renderUndo(info);
+      this.sound.play("undo");
     }
 
-    // Score and best
-    this.setScore(info.score, clearDelay, type === "move");
-    if (type !== "move") this.shownScore = info.score;
+    this.setScore(info.score, timing.clear, type === "move");
+    this.setNext(info.next, type === "move" ? timing.spawn : 0);
     this.bestValue.textContent = info.best;
     this.bestBox.classList.toggle("is-record", info.newBest);
-
-    // Controls
     this.undoButton.disabled = !info.canUndo;
-    if (root.tetraInput) {
-      root.tetraInput.needsConfirm = function () { return info.inProgress && !info.over; };
-    }
 
-    // Game over
+    // Dialogs
+    this.hideConfirm();
     this.board.classList.remove("is-over");
-    this.overlay.classList.remove("is-visible");
-    this.overlay.setAttribute("aria-hidden", "true");
+    this.hideDialog(this.overlay);
     if (info.over) {
-      this.later(type === "move" ? OVER_DELAY + spawnDelay : 0, function () {
+      this.later(type === "move" ? OVER_DELAY + timing.spawn : 0, function () {
         self.overlayScore.textContent = info.score;
         self.overlayBest.hidden = !info.newBest;
         self.board.classList.add("is-over");
-        self.overlay.classList.add("is-visible");
-        self.overlay.setAttribute("aria-hidden", "false");
+        self.showDialog(self.overlay, type === "move");
+        if (type === "move") {
+          self.sound.play(info.newBest ? "record" : "over");
+          self.sound.vibrate([30, 60, 40]);
+        }
       });
     }
   };
@@ -460,86 +518,119 @@
       var el = self.makeTile(tile);
       self.popIn(el, base + (tile.x + tile.y) * 35);
     });
-    this.syncBridges(Logic.findPairs(info.size, info.tiles), base + 200);
+    this.syncBridges(Logic.findPairs(info.size, info.tiles), base + 220);
+  };
+
+  // Charge a group, then burst it `at` ms from now.
+  HTMLActuator.prototype.scheduleBurst = function (group, els, at) {
+    var self = this;
+    this.later(at - CHARGE, function () {
+      els.forEach(function (el) {
+        if (el.classList.contains("bridge")) return;
+        self.animate(el.firstElementChild, [
+          { filter: "brightness(1)" },
+          { filter: "brightness(1.25)" }
+        ], { duration: CHARGE, easing: "ease-out", fill: "forwards" });
+      });
+    });
+    this.later(at, function () { self.burst(group, els); });
+  };
+
+  // Elements of a group (tiles and the bridges between them), taken out of
+  // the live maps so later renders don't touch them.
+  HTMLActuator.prototype.takeGroupElements = function (group) {
+    var self = this;
+    var ids = new Set(group.tiles.map(function (t) { return t.id; }));
+    var els = [];
+    group.tiles.forEach(function (t) {
+      var el = self.tiles.get(t.id);
+      if (el) els.push(el);
+      self.tiles.delete(t.id);
+    });
+    this.bridges.forEach(function (el, key) {
+      var parts = key.split("-").map(Number);
+      if (ids.has(parts[0]) && ids.has(parts[1])) {
+        els.push(el);
+        self.bridges.delete(key);
+      }
+    });
+    return els;
   };
 
   HTMLActuator.prototype.renderMove = function (info) {
     var self = this;
-    var clearing = new Map(); // tile id -> group
-    info.groups.forEach(function (g) {
-      g.tiles.forEach(function (t) { clearing.set(t.id, g); });
+    var groups = info.groups.filter(function (g) { return !g.late; });
+    var late = info.groups.filter(function (g) { return g.late; });
+    var clearing = new Set();
+    groups.forEach(function (g) {
+      g.tiles.forEach(function (t) { clearing.add(t.id); });
     });
+
+    this.sound.play("move");
 
     // Slide every tile (including the ones about to burst)
-    var before = {};
     info.slid.forEach(function (t) {
-      var el = self.tiles.get(t.id);
-      if (!el) {
-        el = self.makeTile(t);
-      }
-      before[t.id] = {
-        x: Number(el.style.getPropertyValue("--x")),
-        y: Number(el.style.getPropertyValue("--y"))
-      };
-      var movedTile = before[t.id].x !== t.x || before[t.id].y !== t.y;
+      var el = self.tiles.get(t.id) || self.makeTile(t);
       place(el, t.x, t.y);
-      if (movedTile && !clearing.has(t.id)) self.squash(el, info.direction);
     });
 
-    // Glue: bridges between all pairs after the slide. Bridges inside a
-    // bursting group leave the board together with the group.
-    var pairs = Logic.findPairs(info.size, info.slid);
-    this.syncBridges(pairs, SLIDE);
-    var groupBridges = new Map(); // group -> [bridge elements]
-    pairs.forEach(function (p) {
-      var g = clearing.get(p[0].id);
-      if (!g) return;
-      var key = pairKey(p[0], p[1]);
-      if (!groupBridges.has(g)) groupBridges.set(g, []);
-      groupBridges.get(g).push(self.bridges.get(key));
-      self.bridges.delete(key);
-    });
+    // Glue: one piece per pair after the slide, including pairs inside
+    // groups that are about to burst (they burst as one piece).
+    this.syncBridges(Logic.findPairs(info.size, info.slid), SLIDE);
 
-    if (!info.groups.length) {
-      this.addSpawn(info.spawned, SLIDE);
-      return 0;
-    }
-
-    // Groups: glow when they land, then burst
+    var burstAt = SLIDE + CHARGE;
     var cleared = 0;
-    info.groups.forEach(function (g) {
+    groups.forEach(function (g) {
       cleared += g.tiles.length;
-      var els = g.tiles.map(function (t) {
-        var el = self.tiles.get(t.id);
-        self.tiles.delete(t.id);
-        return el;
-      });
-      self.later(SLIDE - 20, function () {
-        els.forEach(function (el) {
-          self.animate(el.firstElementChild, [
-            { transform: "scale(1)", filter: "brightness(1)" },
-            { transform: "scale(1.12)", filter: "brightness(1.6)" }
-          ], { duration: CHARGE, easing: "ease-out", fill: "forwards" });
-        });
-      });
-      self.later(SLIDE + CHARGE, function () {
-        self.burst(g, els.concat(groupBridges.get(g) || []));
-      });
+      self.scheduleBurst(g, self.takeGroupElements(g), burstAt);
     });
 
-    this.later(SLIDE + CHARGE, function () {
-      if (info.groups.length > 1 || cleared >= 5) self.shake(cleared + info.groups.length * 2);
-    });
-
-    // A new tile that lands where a group just burst waits for the burst.
-    var spawnDelay = SLIDE + CHARGE + 40;
-    if (info.spawned && info.slid.some(function (t) {
-      return clearing.has(t.id) && t.x === info.spawned.x && t.y === info.spawned.y;
+    // New tiles (one, sometimes two). One that lands where a group just
+    // burst waits for the burst.
+    var spawned = info.spawned;
+    var spawnAt = groups.length ? burstAt + 40 : SLIDE;
+    if (spawned.some(function (s) {
+      return info.slid.some(function (t) { return clearing.has(t.id) && t.x === s.x && t.y === s.y; });
     })) {
-      spawnDelay += 150;
+      spawnAt += 150;
     }
-    this.addSpawn(info.spawned, spawnDelay);
-    return SLIDE + CHARGE;
+    spawned.forEach(function (tile, i) { self.addSpawn(tile, spawnAt + i * 70); });
+    var spawnEnd = spawnAt + (spawned.length - 1) * 70;
+
+    // With no better cell, a new tile may land next to its own color: it
+    // glues to it, or completes a group that bursts right after it appears.
+    var lateAt = spawnEnd + 220 + CHARGE;
+    if (spawned.length) {
+      var fresh = new Set(spawned.map(function (t) { return t.id; }));
+      var around = info.slid.filter(function (t) { return !clearing.has(t.id); }).concat(spawned);
+      this.addBridges(Logic.findPairs(info.size, around).filter(function (p) {
+        return fresh.has(p[0].id) || fresh.has(p[1].id);
+      }), spawnEnd + 120);
+      this.applyGlue(Logic.findPairs(info.size, info.tiles), spawnEnd + 120);
+    }
+    if (late.length) {
+      late.forEach(function (g) {
+        cleared += g.tiles.length;
+        self.scheduleBurst(g, self.takeGroupElements(g), lateAt);
+      });
+    }
+
+    var firstBurst = groups.length ? burstAt : late.length ? lateAt : 0;
+    if (firstBurst) {
+      this.later(firstBurst, function () {
+        self.sound.play("burst", { size: cleared, combo: info.multiplier });
+        self.sound.vibrate(Math.min(60, 15 + (info.multiplier - 1) * 12));
+        if (info.multiplier > 1) self.combo(info.multiplier);
+      });
+    }
+
+    return { clear: firstBurst, spawn: late.length ? lateAt : spawnEnd };
+  };
+
+  HTMLActuator.prototype.combo = function (multiplier) {
+    if (this.reduced) return;
+    var side = this.board.getBoundingClientRect().width;
+    this.floatText("Combo ×" + multiplier, "combo", 0.5, 0.45, Math.max(20, side * 0.075), 120);
   };
 
   HTMLActuator.prototype.addSpawn = function (tile, delay) {

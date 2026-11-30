@@ -58,6 +58,15 @@
     this.write("tetra.size", size);
   };
 
+  LocalStorageManager.prototype.getSetting = function (name, fallback) {
+    var value = this.read("tetra.setting." + name);
+    return typeof value === "boolean" ? value : fallback;
+  };
+
+  LocalStorageManager.prototype.setSetting = function (name, value) {
+    this.write("tetra.setting." + name, !!value);
+  };
+
   LocalStorageManager.prototype.getBestScore = function (size) {
     var best = Number(this.read("tetra.best." + size));
     return isFinite(best) && best > 0 ? best : 0;

@@ -20,7 +20,8 @@
     { x: 0, y: -1 }
   ];
 
-  // Smallest connected group of one color that disappears.
+  // Smallest connected group of one color that bursts (by default; bigger
+  // boards can ask for more, see "boards" in inicialization.json).
   var MIN_GROUP = 3;
 
   function board(size, tiles) {
@@ -103,8 +104,10 @@
     });
   }
 
-  // Connected groups (4-neighborhood) of one color with at least MIN_GROUP tiles.
-  function findGroups(size, tiles) {
+  // Connected groups (4-neighborhood) of one color with at least
+  // `minGroup` tiles.
+  function findGroups(size, tiles, minGroup) {
+    minGroup = minGroup || MIN_GROUP;
     var cells = board(size, tiles);
     var seen = new Set();
     var groups = [];
@@ -130,7 +133,7 @@
         });
       }
 
-      if (group.length >= MIN_GROUP) groups.push(group);
+      if (group.length >= minGroup) groups.push(group);
     });
 
     return groups;
@@ -206,7 +209,40 @@
     return options[options.length - 1];
   }
 
+  // Cell for a tile whose color is already known (shown as "Next"): a free
+  // cell that doesn't touch the same color if there is one, else any free cell.
+  function chooseCell(size, tiles, color, random) {
+    random = random || Math.random;
+    var cells = board(size, tiles);
+    var good = [];
+    var free = [];
+
+    for (var x = 0; x < size; x++) {
+      for (var y = 0; y < size; y++) {
+        if (cells[x][y]) continue;
+        free.push({ x: x, y: y });
+        var touches = NEIGHBORS.some(function (d) {
+          var nx = x + d.x, ny = y + d.y;
+          return inside(size, nx, ny) && cells[nx][ny] && cells[nx][ny].color === color;
+        });
+        if (!touches) good.push({ x: x, y: y });
+      }
+    }
+
+    var pool = good.length ? good : free;
+    if (!pool.length) return null;
+    return pool[Math.floor(random() * pool.length)];
+  }
+
+  // Score multiplier: +1 for every move in a row that cleared something
+  // (the streak includes the current move) and +1 for every extra group
+  // cleared by the same move.
+  function comboMultiplier(streak, groupCount) {
+    return groupCount ? streak + groupCount - 1 : 0;
+  }
+
   function weightedColor(weights, random) {
+    random = random || Math.random;
     var total = weights.reduce(function (s, w) { return s + w; }, 0);
     var roll = random() * total;
     for (var i = 0; i < weights.length; i++) {
@@ -214,6 +250,15 @@
       if (roll < 0) return i + 1;
     }
     return weights.length;
+  }
+
+  // Colors of the tiles that appear after the next move: usually one tile,
+  // sometimes two (with probability `double`).
+  function nextSpawn(weights, double, random) {
+    random = random || Math.random;
+    var colors = [weightedColor(weights, random)];
+    if (double > 0 && random() < double) colors.push(weightedColor(weights, random));
+    return colors;
   }
 
   function canMove(size, tiles) {
@@ -231,7 +276,11 @@
     findGroups: findGroups,
     findPairs: findPairs,
     groupPoints: groupPoints,
+    comboMultiplier: comboMultiplier,
     chooseSpawn: chooseSpawn,
+    chooseCell: chooseCell,
+    nextColor: weightedColor,
+    nextSpawn: nextSpawn,
     canMove: canMove
   };
 

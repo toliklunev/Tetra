@@ -5,19 +5,22 @@
   <title>Tetra</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="A color-matching puzzle: slide the tiles, line up three of one color to clear them, and don't let the board fill up.">
-  <meta name="theme-color" content="#1a1030">
+  <meta name="theme-color" content="#322949">
 
   <meta property="og:title" content="Tetra">
   <meta property="og:description" content="Slide the tiles, line up three of one color to clear them, and don't let the board fill up.">
   <meta property="og:image" content="https://toliklunev.github.io/Tetra/meta/screenshot.png">
   <meta property="og:type" content="website">
 
+  <link rel="manifest" href="manifest.webmanifest">
   <link href="style/main.css" rel="stylesheet">
-  <link rel="icon" href="favicon.ico">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="icon" href="meta/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="meta/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tetra">
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -25,8 +28,9 @@
   <main class="container">
     <header class="heading">
       <h1 class="title">Tetra</h1>
-      <div class="scores" aria-live="polite">
-        <div class="score-box"><span class="label">Score</span><span class="value">0</span></div>
+      <div class="scores">
+        <div class="next-box" title="Color of the tile that comes after your move (sometimes two)"><span class="label">Next</span><span class="next-tiles"></span></div>
+        <div class="score-box" aria-live="polite"><span class="label">Score</span><span class="value">0</span></div>
         <div class="best-box"><span class="label">Best</span><span class="value">0</span></div>
       </div>
     </header>
@@ -38,10 +42,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
           <span>Undo</span>
         </button>
-        <button type="button" class="button button-restart" data-action="restart" title="New game (R)">
+        <button type="button" class="button" data-action="restart" title="New game (R)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-          <span class="restart-label">New game</span>
-          <span class="restart-confirm">Sure?</span>
+          <span>New game</span>
         </button>
       </div>
     </div>
@@ -51,26 +54,54 @@
       <div class="board-tiles"></div>
       <div class="board-fx" aria-hidden="true"></div>
 
-      <div class="game-over" aria-hidden="true">
-        <div class="game-over-card">
-          <p class="game-over-title">Game over</p>
-          <p class="game-over-score-line">Score <strong class="game-over-score">0</strong></p>
+      <div class="dialog game-over" role="dialog" aria-labelledby="over-title" aria-hidden="true">
+        <div class="dialog-card">
+          <p class="dialog-title" id="over-title">Game over!</p>
+          <p class="dialog-text">Score <strong class="game-over-score">0</strong></p>
           <p class="game-over-best" hidden>New best!</p>
-          <div class="game-over-actions">
+          <div class="dialog-actions">
             <button type="button" class="button" data-action="undo">Undo</button>
             <button type="button" class="button button-primary" data-action="restart-now">Try again</button>
           </div>
         </div>
       </div>
+
+      <div class="dialog confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-hidden="true">
+        <div class="dialog-card">
+          <p class="dialog-title" id="confirm-title">New game?</p>
+          <p class="dialog-text">This game ends with <strong class="confirm-score">0</strong> points.</p>
+          <div class="dialog-actions">
+            <button type="button" class="button" data-action="cancel">Keep playing</button>
+            <button type="button" class="button button-primary" data-action="restart-now">New game</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings">
+      <button type="button" class="button toggle" data-action="toggle" data-setting="sound" aria-pressed="true" title="Sound and vibration (M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <span>Sound <span class="state"></span></span>
+      </button>
+      <button type="button" class="button toggle" data-action="toggle" data-setting="symbols" aria-pressed="false" title="Symbols on tiles, for telling colors apart">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="3.5"/><path d="m17 3.5 3.5 6h-7z"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M17 13.5v7M13.5 17h7"/></svg>
+        <span>Symbols <span class="state"></span></span>
+      </button>
+      <button type="button" class="button toggle install" data-action="install" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        <span>Install app</span>
+      </button>
+      <span class="rule" aria-live="polite"></span>
     </div>
 
     <section class="help">
-      <p><strong>How to play.</strong> Every move slides all tiles to the wall. Tiles of one color that touch stick together. Make a tile touch two of its own color, and the whole group bursts. Bigger groups score more. The game ends when no tile can move.</p>
+      <p><strong>How to play.</strong> Every move slides all tiles to the wall. Tiles of one color that touch stick together. Gather a big enough group of one color and it bursts: three tiles on smaller boards, four on 7×7 and 8×8 (the line under the board says which). Bigger groups score more, and bursts on several moves in a row score a combo. <strong>Next</strong> shows the color of the tile that comes after your move; sometimes two tiles come at once. The game ends when no tile can move.</p>
       <p class="keys">
         <span><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or swipe: move</span>
         <span><kbd>Z</kbd> undo</span>
         <span><kbd>R</kbd> new game</span>
         <span><kbd>4</kbd>–<kbd>8</kbd> board size</span>
+        <span><kbd>M</kbd> sound</span>
       </p>
       <p class="source"><a href="https://github.com/toliklunev/Tetra">Source on GitHub</a></p>
     </section>
@@ -79,6 +110,7 @@
   <script src="js/game_logic.js"></script>
   <script src="js/local_storage_manager.js"></script>
   <script src="js/keyboard_input_manager.js"></script>
+  <script src="js/sound_manager.js"></script>
   <script src="js/html_actuator.js"></script>
   <script src="js/game_manager.js"></script>
   <script src="js/application.js"></script>
