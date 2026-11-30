@@ -75,7 +75,8 @@
     source.buffer = this.noiseBuffer;
     var filter = ctx.createBiquadFilter();
     filter.type = options.filter || "bandpass";
-    filter.frequency.value = options.freq || 1500;
+    filter.frequency.setValueAtTime(options.freq || 1500, start);
+    if (options.to) filter.frequency.exponentialRampToValueAtTime(options.to, start + duration);
     filter.Q.value = options.q || 0.8;
     var gain = ctx.createGain();
     gain.gain.setValueAtTime(options.gain || 0.08, start);
@@ -95,8 +96,18 @@
 
     switch (name) {
       case "move":
-        this.noise(0, 0.07, { freq: 900, q: 0.6, gain: 0.05 });
-        this.tone(170, 0, 0.07, { type: "sine", to: 120, gain: 0.06 });
+        // A soft swish as the tiles start to slide
+        this.noise(0, 0.12, { freq: 600, to: 2600, q: 0.6, gain: 0.35 });
+        this.tone(150, 0, 0.08, { type: "sine", to: 100, gain: 0.05 });
+        break;
+      case "land":
+        // A light wooden tock when they stop
+        this.tone(300, 0, 0.08, { type: "triangle", to: 190, gain: 0.14 });
+        this.noise(0, 0.025, { filter: "highpass", freq: 3500, gain: 0.04 });
+        break;
+      case "stick":
+        // A small plip when two tiles stick together
+        this.tone(700, 0, 0.07, { type: "sine", to: 1050, gain: 0.08 });
         break;
       case "bump":
         this.tone(110, 0, 0.09, { type: "sine", to: 80, gain: 0.1 });

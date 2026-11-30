@@ -17,28 +17,29 @@
   //   land        - squash and wobble when a tile stops (share of its size);
   //   rebound     - how far a tile springs back off what stopped it;
   //   spawn       - how new tiles appear;
-  //   pull, glue  - how hard two tiles pull together when they stick, and how long;
+  //   pull, glue  - how hard two tiles pull together when they stick, and how long (ms);
+  //   settle      - how long the squash/wobble and spring-back after a stop take (ms);
   //   shake       - board shake on big bursts and combos, px;
   //   swell       - how much a group swells before it bursts.
   var MOTIONS = {
     smooth: { slide: 140, ease: "cubic-bezier(.25,.8,.35,1)", land: 0, rebound: 0, spawn: "fade",
-              pull: 0.03, glue: 260, shake: 0, swell: 1 },
-    jelly: { slide: 165, ease: "cubic-bezier(.3,.75,.4,1)", land: 0.075, rebound: 0, spawn: "soft",
-             pull: 0.07, glue: 440, shake: 3, swell: 1.07 },
-    bounce: { slide: 150, ease: "cubic-bezier(.5,.1,.75,.95)", land: 0.035, rebound: 0.09, spawn: "spring",
-              pull: 0.06, glue: 380, shake: 6, swell: 1.1 }
+              pull: 0.03, glue: 170, shake: 0, swell: 1, settle: 0 },
+    jelly: { slide: 150, ease: "cubic-bezier(.3,.75,.4,1)", land: 0.075, rebound: 0, spawn: "soft",
+             pull: 0.07, glue: 250, shake: 3, swell: 1.07, settle: 230 },
+    bounce: { slide: 130, ease: "cubic-bezier(.5,.1,.75,.95)", land: 0.035, rebound: 0.09, spawn: "spring",
+              pull: 0.06, glue: 220, shake: 6, swell: 1.1, settle: 210 }
   };
 
   var SPAWNS = {
     fade: { duration: 180, frames: [
       { transform: "scale(.6)", opacity: 0 },
       { transform: "scale(1)", opacity: 1 }] },
-    soft: { duration: 340, frames: [
+    soft: { duration: 250, frames: [
       { transform: "scale(.5)", opacity: 0, easing: "ease-out" },
       { transform: "scale(1.06)", opacity: 1, offset: 0.5, easing: "ease-in-out" },
       { transform: "scale(.98)", offset: 0.78, easing: "ease-in-out" },
       { transform: "scale(1)" }] },
-    spring: { duration: 420, frames: [
+    spring: { duration: 290, frames: [
       { transform: "scale(.2)", opacity: 0, easing: "ease-out" },
       { transform: "scale(1.12)", opacity: 1, offset: 0.45, easing: "ease-in-out" },
       { transform: "scale(.94)", offset: 0.68, easing: "ease-in-out" },
@@ -367,6 +368,11 @@
       return f;
     };
     var options = { duration: m.glue, easing: "linear" };
+    var now = Date.now();
+    if (!(now - this.lastStickSound < 90)) {
+      this.lastStickSound = now;
+      this.sound.play("stick");
+    }
     this.animate(bridge.firstElementChild, frames(true), options);
     var self = this;
     tiles.forEach(function (el) {
@@ -400,7 +406,7 @@
         { scale: "1 1" }
       ];
       parts.forEach(function (el) {
-        self.animate(el, frames, { duration: 440, delay: m.slide * 0.82, easing: "linear" });
+        self.animate(el, frames, { duration: m.settle, delay: m.slide * 0.7, easing: "linear" });
       });
     }
 
@@ -415,7 +421,7 @@
         { translate: "0px 0px" }
       ];
       parts.forEach(function (el) {
-        self.animate(el, bounce, { duration: 400, delay: m.slide * 0.95, easing: "linear" });
+        self.animate(el, bounce, { duration: m.settle, delay: m.slide * 0.8, easing: "linear" });
       });
     }
   };
@@ -775,6 +781,7 @@
     });
 
     this.sound.play("move");
+    this.later(this.m.slide * 0.8, function () { self.sound.play("land"); });
 
     // Slide every tile (including the ones about to burst)
     var moved = new Map(); // tile id -> cells travelled
@@ -791,7 +798,7 @@
     // play the sticking animation.
     var glued = new Set(this.bridges.keys());
     var pairs = Logic.findPairs(info.size, info.slid);
-    this.syncBridges(pairs, this.m.slide);
+    this.syncBridges(pairs, this.m.slide * 0.75);
 
     // Pieces that moved come to a stop and land as one: a single tile, a
     // glued pair with its backing, or a bigger piece (which only springs
@@ -915,7 +922,7 @@
       ], { duration: 160, easing: "ease-in", fill: "forwards" });
     });
 
-    this.syncBridges(Logic.findPairs(info.size, info.tiles), this.m.slide);
+    this.syncBridges(Logic.findPairs(info.size, info.tiles), this.m.slide * 0.75);
     this.updateTimers(info.tiles, 0);
   };
 
