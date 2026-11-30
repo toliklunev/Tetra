@@ -87,6 +87,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="3.5"/><path d="m17 3.5 3.5 6h-7z"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M17 13.5v7M13.5 17h7"/></svg>
         <span>Symbols <span class="state"></span></span>
       </button>
+      <button type="button" class="button toggle" data-action="toggle" data-setting="specials" aria-pressed="true" title="Rainbow tiles and bombs">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="6.5"/><path d="M15.5 9.5 18 7"/><path d="M19.5 3.5v2M21.5 5.5h-2M18.5 2.5l1 1"/></svg>
+        <span>Specials <span class="state"></span></span>
+      </button>
       <button type="button" class="button toggle install" data-action="install" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
         <span>Install app</span>
@@ -94,8 +98,36 @@
       <span class="rule" aria-live="polite"></span>
     </div>
 
+    <div class="choices">
+      <div class="choice" role="group" aria-label="Theme">
+        <span class="choice-label">Theme</span>
+        <span class="choice-options">
+          <button type="button" data-action="choose" data-setting="theme" data-value="soft">Soft</button>
+          <button type="button" data-action="choose" data-setting="theme" data-value="flat">Flat</button>
+          <button type="button" data-action="choose" data-setting="theme" data-value="round">Round</button>
+          <button type="button" data-action="choose" data-setting="theme" data-value="neon">Neon</button>
+        </span>
+      </div>
+      <div class="choice" role="group" aria-label="Motion">
+        <span class="choice-label">Motion</span>
+        <span class="choice-options">
+          <button type="button" data-action="choose" data-setting="motion" data-value="jelly">Jelly</button>
+          <button type="button" data-action="choose" data-setting="motion" data-value="smooth">Smooth</button>
+          <button type="button" data-action="choose" data-setting="motion" data-value="bounce">Bounce</button>
+        </span>
+      </div>
+      <div class="choice" role="group" aria-label="Pairs of new tiles">
+        <span class="choice-label">Pairs</span>
+        <span class="choice-options">
+          <button type="button" data-action="choose" data-setting="pairs" data-value="same" title="Two glued tiles of one color">One color</button>
+          <button type="button" data-action="choose" data-setting="pairs" data-value="two" title="Two tiles of different colors side by side">Two colors</button>
+          <button type="button" data-action="choose" data-setting="pairs" data-value="mixed" title="Either kind">Mixed</button>
+        </span>
+      </div>
+    </div>
+
     <section class="help">
-      <p><strong>How to play.</strong> Every move slides all tiles to the wall. Tiles of one color that touch stick together. Gather a big enough group of one color and it bursts: three tiles on smaller boards, four on 7×7 and 8×8 (the line under the board says which). Bigger groups score more, and bursts on several moves in a row score a combo. <strong>Next</strong> shows the color of the tile that comes after your move; sometimes two tiles come at once. The game ends when no tile can move.</p>
+      <p><strong>How to play.</strong> Every move slides all tiles to the wall. Tiles of one color that touch stick together. Gather a big enough group of one color and it bursts: three tiles on smaller boards, four on 7×7 and 8×8 (the line under the board says which). Bigger groups score more, and bursts on several moves in a row score a combo. <strong>Next</strong> shows what comes after your move: a tile, sometimes a pair of tiles, and with Specials on, now and then a <strong>rainbow</strong> tile that matches any color or a <strong>bomb</strong> that blows up the 3×3 square around it when its counter runs out. The game ends when no tile can move.</p>
       <p class="keys">
         <span><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or swipe: move</span>
         <span><kbd>Z</kbd> undo</span>

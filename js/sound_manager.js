@@ -114,6 +114,11 @@
         if ((options.combo || 1) > 1) this.tone(SCALE[step + 4] * 2, 0.17, 0.3, { type: "sine", gain: 0.035 });
         break;
       }
+      case "boom":
+        this.noise(0, 0.45, { filter: "lowpass", freq: 600, q: 0.7, gain: 0.22 });
+        this.tone(90, 0, 0.4, { type: "sine", to: 40, gain: 0.18 });
+        this.vibrate(70);
+        break;
       case "over":
         this.tone(392, 0, 0.3, { gain: 0.08 });
         this.tone(329.63, 0.16, 0.3, { gain: 0.08 });

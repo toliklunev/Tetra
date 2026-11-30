@@ -60,11 +60,11 @@
 
   LocalStorageManager.prototype.getSetting = function (name, fallback) {
     var value = this.read("tetra.setting." + name);
-    return typeof value === "boolean" ? value : fallback;
+    return typeof value === typeof fallback ? value : fallback;
   };
 
   LocalStorageManager.prototype.setSetting = function (name, value) {
-    this.write("tetra.setting." + name, !!value);
+    this.write("tetra.setting." + name, value);
   };
 
   LocalStorageManager.prototype.getBestScore = function (size) {

@@ -70,6 +70,8 @@
         self.emit("size", Number(button.getAttribute("data-size")));
       } else if (action === "toggle") {
         self.emit("toggle", button.getAttribute("data-setting"));
+      } else if (action === "choose") {
+        self.emit("choose", { setting: button.getAttribute("data-setting"), value: button.getAttribute("data-value") });
       } else {
         self.emit(action);
       }

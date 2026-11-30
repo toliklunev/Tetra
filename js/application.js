@@ -5,17 +5,29 @@
   "use strict";
 
   // Bigger boards need more colors or bigger groups, otherwise the game
-  // never ends there. "double" is the chance that two tiles come at once.
+  // never ends there. "pairs" is the chance that a pair of tiles comes
+  // instead of a single tile (what kind of pair is a setting in the game).
   var DEFAULTS = {
     size: 5,
     colorsVariability: [5, 3, 2, 1.5, 1, 1, 1, 1, 1, 1],
     boards: {
-      4: { colors: 6, group: 3, double: 0.1 },
-      5: { colors: 6, group: 3, double: 0.1 },
-      6: { colors: 8, group: 3, double: 0.1 },
-      7: { colors: 7, group: 4, double: 0.1 },
-      8: { colors: 9, group: 4, double: 0.1 }
-    }
+      4: { colors: 6, group: 3, pairs: 0.1 },
+      5: { colors: 6, group: 3, pairs: 0.1 },
+      6: { colors: 8, group: 3, pairs: 0.1 },
+      7: { colors: 7, group: 4, pairs: 0.1 },
+      8: { colors: 9, group: 4, pairs: 0.1 }
+    },
+    // Chances of a rainbow tile or a bomb instead of an ordinary tile, and
+    // how many moves a bomb waits before it blows up.
+    specials: { rainbow: 0.03, bomb: 0.02, bombTimer: 6 }
+  };
+
+  // Settings in the game (saved in the browser): on/off switches and choices.
+  var SWITCHES = { sound: true, symbols: false, specials: true };
+  var CHOICES = {
+    theme: ["soft", "flat", "round", "neon"],
+    motion: ["jelly", "smooth", "bounce"],
+    pairs: ["same", "two", "mixed"]
   };
 
   // Turns the config into { size, sizes, boards: { n: { weights, group } } }.
@@ -38,17 +50,29 @@
     }
     boards = boards || DEFAULTS.boards;
 
-    var result = { size: DEFAULTS.size, sizes: [], boards: {} };
+    var specials = config.specials && typeof config.specials === "object" ? config.specials : {};
+    var chance = function (v, fallback) { return typeof v === "number" && v >= 0 && v <= 1 ? v : fallback; };
+    var result = {
+      size: DEFAULTS.size,
+      sizes: [],
+      boards: {},
+      specials: {
+        rainbow: chance(specials.rainbow, DEFAULTS.specials.rainbow),
+        bomb: chance(specials.bomb, DEFAULTS.specials.bomb),
+        bombTimer: Number.isInteger(specials.bombTimer) && specials.bombTimer >= 1 ?
+          specials.bombTimer : DEFAULTS.specials.bombTimer
+      }
+    };
     Object.keys(boards).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
       var rule = boards[n] || {};
       if (!Number.isInteger(n) || n < 3 || n > 10) return;
       var colors = Number.isInteger(rule.colors) ? Math.max(1, Math.min(rule.colors, weights.length)) : weights.length;
       var group = Number.isInteger(rule.group) && rule.group >= 2 ? rule.group : 3;
-      var double = typeof rule.double === "number" && rule.double > 0 ? Math.min(rule.double, 1) : 0;
+      var pairs = typeof rule.pairs === "number" && rule.pairs > 0 ? Math.min(rule.pairs, 1) : 0;
       var used = weights.slice(0, colors);
       if (!used.some(function (x) { return x > 0; })) return;
       result.sizes.push(n);
-      result.boards[n] = { weights: used, group: group, double: double };
+      result.boards[n] = { weights: used, group: group, pairs: pairs };
     });
 
     if (!result.sizes.length) return sanitize(DEFAULTS);
@@ -60,33 +84,62 @@
     return result;
   }
 
-  function setupSettings(storage, input, sound) {
-    var settings = {
-      sound: storage.getSetting("sound", true),
-      symbols: storage.getSetting("symbols", false)
-    };
+  // Reads the saved settings, keeps the buttons in sync and applies changes
+  // to the page, the sound, the drawing and the game.
+  function setupSettings(storage, input, sound, actuator) {
+    var settings = {};
+    Object.keys(SWITCHES).forEach(function (name) {
+      settings[name] = storage.getSetting(name, SWITCHES[name]);
+    });
+    Object.keys(CHOICES).forEach(function (name) {
+      var value = storage.getSetting(name, CHOICES[name][0]);
+      settings[name] = CHOICES[name].indexOf(value) !== -1 ? value : CHOICES[name][0];
+    });
+    var game = null;
 
     function apply() {
-      document.body.classList.toggle("show-symbols", settings.symbols);
-      Object.keys(settings).forEach(function (name) {
-        var button = document.querySelector("[data-setting=" + name + "]");
+      var body = document.body;
+      body.classList.toggle("show-symbols", settings.symbols);
+      CHOICES.theme.forEach(function (t) { body.classList.toggle("theme-" + t, settings.theme === t); });
+      actuator.setMotion(settings.motion);
+      sound.enabled = settings.sound;
+      if (game) {
+        game.setPairKind(settings.pairs);
+        game.setSpecials(settings.specials);
+      }
+      Object.keys(SWITCHES).forEach(function (name) {
+        var button = document.querySelector("[data-action=toggle][data-setting=" + name + "]");
         if (button) button.setAttribute("aria-pressed", settings[name] ? "true" : "false");
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-action=choose]"), function (button) {
+        var name = button.getAttribute("data-setting");
+        button.setAttribute("aria-pressed", settings[name] === button.getAttribute("data-value") ? "true" : "false");
       });
     }
 
     input.on("toggle", function (name) {
-      if (!settings.hasOwnProperty(name)) return;
+      if (!SWITCHES.hasOwnProperty(name)) return;
       settings[name] = !settings[name];
       storage.setSetting(name, settings[name]);
       if (name === "sound") sound.setEnabled(settings.sound);
       apply();
     });
 
+    input.on("choose", function (choice) {
+      if (!CHOICES[choice.setting] || CHOICES[choice.setting].indexOf(choice.value) === -1) return;
+      settings[choice.setting] = choice.value;
+      storage.setSetting(choice.setting, choice.value);
+      apply();
+    });
+
     // Audio may only start after the user does something on the page.
     input.on("gesture", function () { sound.unlock(); });
 
-    sound.enabled = settings.sound;
     apply();
+    return {
+      settings: settings,
+      attach: function (g) { game = g; apply(); }
+    };
   }
 
   // Offline play and "Install app".
@@ -125,16 +178,16 @@
     var storage = new root.LocalStorageManager();
     var input = new root.KeyboardInputManager({ board: document.querySelector(".board") });
     var sound = new root.SoundManager(false);
+    var actuator = new root.HTMLActuator(sound);
 
-    setupSettings(storage, input, sound);
+    var settings = setupSettings(storage, input, sound, actuator);
     setupApp(input);
 
-    root.tetraGame = new root.GameManager(
-      sanitize(config),
-      storage,
-      new root.HTMLActuator(sound),
-      input
-    );
+    var rules = sanitize(config);
+    rules.pairKind = settings.settings.pairs;
+    rules.specialsOn = settings.settings.specials;
+    root.tetraGame = new root.GameManager(rules, storage, actuator, input);
+    settings.attach(root.tetraGame);
   }
 
   var loaded = typeof fetch === "function" && location.protocol !== "file:" ?

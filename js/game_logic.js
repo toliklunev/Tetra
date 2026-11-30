@@ -1,7 +1,11 @@
 // Pure game rules: no DOM, no storage. Works in the browser and in Node.
 //
 // A tile is { id, x, y, color }. Colors are 1-based indexes into the
-// weights array ("colorsVariability" in the config).
+// weights array ("colorsVariability" in the config). Special tiles have
+// color 0 and a `kind`:
+//   "rainbow" - matches any color in a group, never glues;
+//   "bomb"    - blows up the 3x3 square around it when its `timer` (moves
+//               left) runs out; never glues, never part of a group.
 (function (root) {
   "use strict";
 
@@ -39,61 +43,100 @@
     return x >= 0 && y >= 0 && x < size && y < size;
   }
 
+  // Ordinary tiles of one color glue to each other; special tiles never do.
+  function glues(a, b) {
+    return !a.kind && !b.kind && a.color === b.color;
+  }
+
+  // Would a tile of `color` here count as part of a group with `other`?
+  function matches(color, other) {
+    return other.kind === "rainbow" || (!other.kind && other.color === color);
+  }
+
+  // Glued pieces: connected tiles that glue to each other (one color, not
+  // special). A lone tile is a piece of one.
+  function pieces(size, tiles) {
+    var cells = board(size, tiles);
+    var seen = new Set();
+    var result = [];
+    tiles.forEach(function (start) {
+      if (seen.has(start.id)) return;
+      var piece = [];
+      var stack = [start];
+      seen.add(start.id);
+      while (stack.length) {
+        var t = stack.pop();
+        piece.push(t);
+        NEIGHBORS.forEach(function (d) {
+          var x = t.x + d.x, y = t.y + d.y;
+          if (!inside(size, x, y)) return;
+          var n = cells[x][y];
+          if (n && !seen.has(n.id) && glues(n, t)) {
+            seen.add(n.id);
+            stack.push(n);
+          }
+        });
+      }
+      result.push(piece);
+    });
+    return result;
+  }
+
   // Slide every tile to the wall in the given direction. Tiles never combine.
-  // Neighbors of one color that sit side by side across the direction of the
-  // move are glued: they stop together, at the position of the one that is
-  // held back the most. Returns a Map of tile id -> { x, y }.
+  // Glued pieces move as one solid shape: a piece stops as soon as any of its
+  // tiles is blocked, so tiles of one color that touch never come apart.
+  // Returns a Map of tile id -> { x, y }.
   function slide(size, tiles, direction) {
     var v = VECTORS[direction];
-    var vertical = v.x === 0;
-    var toWall = vertical ? v.y < 0 : v.x < 0;
+    var owner = [];
+    for (var x = 0; x < size; x++) owner.push(new Array(size).fill(-1));
 
-    function rankOf(t) {
-      var p = vertical ? t.y : t.x;
-      return toWall ? p : size - 1 - p;
-    }
-    function lineOf(t) {
-      return vertical ? t.x : t.y;
-    }
-    function position(line, rank) {
-      var p = toWall ? rank : size - 1 - rank;
-      return vertical ? { x: line, y: p } : { x: p, y: line };
-    }
-
-    var ranks = [];
-    for (var r = 0; r < size; r++) ranks.push([]);
-    tiles.forEach(function (t) {
-      ranks[rankOf(t)].push(t);
+    var list = pieces(size, tiles).map(function (piece, i) {
+      var cells = piece.map(function (t) {
+        owner[t.x][t.y] = i;
+        return { id: t.id, x: t.x, y: t.y };
+      });
+      // How close the piece is to the wall it slides toward (front first)
+      var front = Math.min.apply(null, cells.map(function (c) {
+        return v.x ? (v.x > 0 ? size - 1 - c.x : c.x) : (v.y > 0 ? size - 1 - c.y : c.y);
+      }));
+      return { index: i, cells: cells, front: front };
     });
+    list.sort(function (a, b) { return a.front - b.front; });
 
-    var nextFree = new Array(size).fill(0); // per line: first free rank
-    var result = new Map();
+    function canStep(piece) {
+      return piece.cells.every(function (c) {
+        var x = c.x + v.x, y = c.y + v.y;
+        return inside(size, x, y) && (owner[x][y] === -1 || owner[x][y] === piece.index);
+      });
+    }
 
-    ranks.forEach(function (row) {
-      row.sort(function (a, b) { return lineOf(a) - lineOf(b); });
+    function step(piece) {
+      piece.cells.forEach(function (c) { owner[c.x][c.y] = -1; });
+      piece.cells.forEach(function (c) {
+        c.x += v.x;
+        c.y += v.y;
+        owner[c.x][c.y] = piece.index;
+      });
+    }
 
-      var i = 0;
-      while (i < row.length) {
-        var j = i;
-        while (j + 1 < row.length &&
-               lineOf(row[j + 1]) === lineOf(row[j]) + 1 &&
-               row[j + 1].color === row[i].color) {
-          j++;
+    // Front pieces first; repeat until nothing moves (a piece can be freed
+    // by one that moved after it).
+    var movedAny = true;
+    while (movedAny) {
+      movedAny = false;
+      list.forEach(function (piece) {
+        while (canStep(piece)) {
+          step(piece);
+          movedAny = true;
         }
+      });
+    }
 
-        var group = row.slice(i, j + 1);
-        var target = Math.max.apply(null, group.map(function (t) {
-          return nextFree[lineOf(t)];
-        }));
-
-        group.forEach(function (t) {
-          nextFree[lineOf(t)] = target + 1;
-          result.set(t.id, position(lineOf(t), target));
-        });
-        i = j + 1;
-      }
+    var result = new Map();
+    list.forEach(function (piece) {
+      piece.cells.forEach(function (c) { result.set(c.id, { x: c.x, y: c.y }); });
     });
-
     return result;
   }
 
@@ -105,38 +148,53 @@
   }
 
   // Connected groups (4-neighborhood) of one color with at least
-  // `minGroup` tiles.
+  // `minGroup` tiles. Rainbow tiles count as any color, so one rainbow tile
+  // can belong to groups of different colors. A group needs at least one
+  // tile of its color (rainbows alone don't burst).
   function findGroups(size, tiles, minGroup) {
     minGroup = minGroup || MIN_GROUP;
     var cells = board(size, tiles);
-    var seen = new Set();
     var groups = [];
+    var colors = [];
+    tiles.forEach(function (t) {
+      if (!t.kind && colors.indexOf(t.color) === -1) colors.push(t.color);
+    });
 
-    tiles.forEach(function (start) {
-      if (seen.has(start.id)) return;
+    colors.forEach(function (color) {
+      var seen = new Set();
+      tiles.forEach(function (start) {
+        if (start.kind || start.color !== color || seen.has(start.id)) return;
 
-      var group = [];
-      var stack = [start];
-      seen.add(start.id);
+        var group = [];
+        var stack = [start];
+        seen.add(start.id);
 
-      while (stack.length) {
-        var t = stack.pop();
-        group.push(t);
-        NEIGHBORS.forEach(function (d) {
-          var x = t.x + d.x, y = t.y + d.y;
-          if (!inside(size, x, y)) return;
-          var n = cells[x][y];
-          if (n && n.color === start.color && !seen.has(n.id)) {
-            seen.add(n.id);
-            stack.push(n);
-          }
-        });
-      }
+        while (stack.length) {
+          var t = stack.pop();
+          group.push(t);
+          NEIGHBORS.forEach(function (d) {
+            var x = t.x + d.x, y = t.y + d.y;
+            if (!inside(size, x, y)) return;
+            var n = cells[x][y];
+            if (n && matches(color, n) && !seen.has(n.id)) {
+              seen.add(n.id);
+              stack.push(n);
+            }
+          });
+        }
 
-      if (group.length >= minGroup) groups.push(group);
+        if (group.length >= minGroup) groups.push(group);
+      });
     });
 
     return groups;
+  }
+
+  // Tiles hit by a bomb at `bomb`: the 3x3 square around it.
+  function blastArea(tiles, bomb) {
+    return tiles.filter(function (t) {
+      return Math.abs(t.x - bomb.x) <= 1 && Math.abs(t.y - bomb.y) <= 1;
+    });
   }
 
   // 3 tiles: 3 points, 4: 8, 5: 15, 6: 24 ...
@@ -153,7 +211,7 @@
         var x = t.x + d.x, y = t.y + d.y;
         if (!inside(size, x, y)) return;
         var n = cells[x][y];
-        if (n && n.color === t.color) pairs.push([t, n]);
+        if (n && glues(n, t)) pairs.push([t, n]);
       });
     });
     return pairs;
@@ -223,7 +281,7 @@
         free.push({ x: x, y: y });
         var touches = NEIGHBORS.some(function (d) {
           var nx = x + d.x, ny = y + d.y;
-          return inside(size, nx, ny) && cells[nx][ny] && cells[nx][ny].color === color;
+          return inside(size, nx, ny) && cells[nx][ny] && matches(color, cells[nx][ny]);
         });
         if (!touches) good.push({ x: x, y: y });
       }
@@ -232,6 +290,66 @@
     var pool = good.length ? good : free;
     if (!pool.length) return null;
     return pool[Math.floor(random() * pool.length)];
+  }
+
+  // Two free neighboring cells for a pair of tiles with `colors` [a, b]
+  // (one color: they glue into a domino; two colors: they just sit side by
+  // side). Like single tiles, each avoids touching its own color while it
+  // can. Returns [{ x, y, color }, { x, y, color }], or null if no two free
+  // cells touch.
+  function choosePair(size, tiles, colors, random) {
+    random = random || Math.random;
+    var cells = board(size, tiles);
+    var touches = function (cell, other, color) {
+      return NEIGHBORS.some(function (d) {
+        var nx = cell.x + d.x, ny = cell.y + d.y;
+        if (!inside(size, nx, ny) || (nx === other.x && ny === other.y)) return false;
+        return cells[nx][ny] && matches(color, cells[nx][ny]);
+      });
+    };
+    var orders = colors[0] === colors[1] ? [colors] : [colors, [colors[1], colors[0]]];
+    var good = [];
+    var any = [];
+
+    for (var x = 0; x < size; x++) {
+      for (var y = 0; y < size; y++) {
+        if (cells[x][y]) continue;
+        [{ x: x + 1, y: y }, { x: x, y: y + 1 }].forEach(function (b) {
+          if (!inside(size, b.x, b.y) || cells[b.x][b.y]) return;
+          var a = { x: x, y: y };
+          orders.forEach(function (c) {
+            var option = [{ x: a.x, y: a.y, color: c[0] }, { x: b.x, y: b.y, color: c[1] }];
+            any.push(option);
+            if (!touches(a, b, c[0]) && !touches(b, a, c[1])) good.push(option);
+          });
+        });
+      }
+    }
+
+    var pool = good.length ? good : any;
+    if (!pool.length) return null;
+    return pool[Math.floor(random() * pool.length)];
+  }
+
+  // Cell for a special tile. A rainbow tile avoids cells where it would
+  // complete a group right away; a bomb goes anywhere.
+  function chooseSpecialCell(size, tiles, kind, minGroup, random) {
+    random = random || Math.random;
+    var cells = board(size, tiles);
+    var free = [];
+    var good = [];
+    for (var x = 0; x < size; x++) {
+      for (var y = 0; y < size; y++) {
+        if (cells[x][y]) continue;
+        free.push({ x: x, y: y });
+        if (kind !== "rainbow" ||
+            !findGroups(size, tiles.concat([{ id: -1, x: x, y: y, color: 0, kind: kind }]), minGroup).length) {
+          good.push({ x: x, y: y });
+        }
+      }
+    }
+    var pool = good.length ? good : free;
+    return pool.length ? pool[Math.floor(random() * pool.length)] : null;
   }
 
   // Score multiplier: +1 for every move in a row that cleared something
@@ -252,13 +370,28 @@
     return weights.length;
   }
 
-  // Colors of the tiles that appear after the next move: usually one tile,
-  // sometimes two (with probability `double`).
-  function nextSpawn(weights, double, random) {
+  // What appears after the next move: usually one tile ([color]), sometimes
+  // (with probability `pairs`) a pair of two tiles:
+  //   "same"  - one color, they glue into a domino ([a, a]);
+  //   "two"   - two different colors side by side ([a, b]);
+  //   "mixed" - the second color is drawn on its own, so either can happen.
+  // With `specials` ({ rainbow, bomb } chances), a special tile may come
+  // instead: ["rainbow"] or ["bomb"].
+  function nextSpawn(weights, pairs, random, kind, specials) {
     random = random || Math.random;
-    var colors = [weightedColor(weights, random)];
-    if (double > 0 && random() < double) colors.push(weightedColor(weights, random));
-    return colors;
+    if (specials) {
+      var roll = random();
+      if (roll < (specials.rainbow || 0)) return ["rainbow"];
+      if (roll < (specials.rainbow || 0) + (specials.bomb || 0)) return ["bomb"];
+    }
+    var color = weightedColor(weights, random);
+    if (!(pairs > 0 && random() < pairs)) return [color];
+    if (kind === "two" && weights.filter(function (w) { return w > 0; }).length > 1) {
+      var others = weights.map(function (w, i) { return i + 1 === color ? 0 : w; });
+      return [color, weightedColor(others, random)];
+    }
+    if (kind === "mixed") return [color, weightedColor(weights, random)];
+    return [color, color];
   }
 
   function canMove(size, tiles) {
@@ -272,6 +405,7 @@
     VECTORS: VECTORS,
     MIN_GROUP: MIN_GROUP,
     slide: slide,
+    pieces: pieces,
     moved: moved,
     findGroups: findGroups,
     findPairs: findPairs,
@@ -279,6 +413,9 @@
     comboMultiplier: comboMultiplier,
     chooseSpawn: chooseSpawn,
     chooseCell: chooseCell,
+    choosePair: choosePair,
+    chooseSpecialCell: chooseSpecialCell,
+    blastArea: blastArea,
     nextColor: weightedColor,
     nextSpawn: nextSpawn,
     canMove: canMove
