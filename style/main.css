@@ -472,6 +472,11 @@ body {
   box-shadow: none !important;
 }
 
+.is-glued-many > .tile-inner,
+.bridge.is-chain > .bridge-inner {
+  background-image: none !important;
+}
+
 .is-glued-right > .tile-inner {
   transform-origin: calc(100% + 50% * var(--g)) 50%;
 }

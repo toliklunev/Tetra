@@ -463,6 +463,12 @@ $pair-radius: calc(var(--tile-r) * 1%);
   > .tile-inner { box-shadow: none !important; }
 }
 
+// Pieces of three or more: flat color, no seams
+.is-glued-many > .tile-inner,
+.bridge.is-chain > .bridge-inner {
+  background-image: none !important;
+}
+
 .is-glued-right > .tile-inner { transform-origin: calc(100% + 50% * var(--g)) 50%; }
 .is-glued-left > .tile-inner { transform-origin: calc(-50% * var(--g)) 50%; }
 

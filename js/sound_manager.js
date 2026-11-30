@@ -8,6 +8,13 @@
 
   function SoundManager(enabled) {
     this.enabled = enabled;
+    this.touched = false;
+    var self = this;
+    if (root.document) {
+      root.document.addEventListener("pointerdown", function (event) {
+        if (event.pointerType && event.pointerType !== "mouse") self.touched = true;
+      }, true);
+    }
     this.ctx = null;
     this.master = null;
     this.noiseBuffer = null;
@@ -97,13 +104,13 @@
     switch (name) {
       case "move":
         // A soft swish as the tiles start to slide
-        this.noise(0, 0.12, { freq: 600, to: 2600, q: 0.6, gain: 0.35 });
-        this.tone(150, 0, 0.08, { type: "sine", to: 100, gain: 0.05 });
+        this.noise(0, 0.07, { freq: 450, to: 1400, q: 0.5, gain: 0.2 });
+        this.tone(130, 0, 0.05, { type: "sine", to: 95, gain: 0.03 });
         break;
       case "land":
         // A light wooden tock when they stop
-        this.tone(300, 0, 0.08, { type: "triangle", to: 190, gain: 0.14 });
-        this.noise(0, 0.025, { filter: "highpass", freq: 3500, gain: 0.04 });
+        this.tone(280, 0, 0.06, { type: "triangle", to: 190, gain: 0.1 });
+        this.noise(0, 0.02, { filter: "highpass", freq: 3000, gain: 0.02 });
         break;
       case "stick":
         // A small plip when two tiles stick together
@@ -150,8 +157,10 @@
     }
   };
 
+  // Vibration only after the screen was touched: phones need a tap first,
+  // and on a computer there is nothing to vibrate.
   SoundManager.prototype.vibrate = function (pattern) {
-    if (!this.enabled || !root.navigator || !root.navigator.vibrate) return;
+    if (!this.enabled || !this.touched || !root.navigator || !root.navigator.vibrate) return;
     try {
       root.navigator.vibrate(pattern);
     } catch (error) { /* ignore */ }

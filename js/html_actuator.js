@@ -297,10 +297,22 @@
   HTMLActuator.prototype.applyGlue = function (pairs, delay) {
     var self = this;
     var side = new Map();
-    var partners = new Map();
+
+    // Size of the glued piece each tile belongs to
+    var root = new Map();
+    var find = function (id) {
+      while (root.get(id) !== id) id = root.get(id);
+      return id;
+    };
     pairs.forEach(function (p) {
-      partners.set(p[0].id, (partners.get(p[0].id) || 0) + 1);
-      partners.set(p[1].id, (partners.get(p[1].id) || 0) + 1);
+      [p[0].id, p[1].id].forEach(function (id) { if (!root.has(id)) root.set(id, id); });
+      root.set(find(p[0].id), find(p[1].id));
+    });
+    var pieceSize = new Map();
+    root.forEach(function (v, id) { var r = find(id); pieceSize.set(r, (pieceSize.get(r) || 0) + 1); });
+    var sizeOf = function (id) { return root.has(id) ? pieceSize.get(find(id)) : 0; };
+
+    pairs.forEach(function (p) {
       var vertical = p[0].x === p[1].x;
       var first = vertical ? (p[0].y < p[1].y ? p[0] : p[1]) : (p[0].x < p[1].x ? p[0] : p[1]);
       var second = first === p[0] ? p[1] : p[0];
@@ -308,9 +320,16 @@
       side.set(second.id, vertical ? "is-glued-top" : "is-glued-left");
     });
 
+    // Pieces of three or more are drawn flat (one color, no light gradient),
+    // so their tiles and joints show no seams.
+    this.bridges.forEach(function (el, key) {
+      var a = Number(key.split("-")[0]);
+      el.classList.toggle("is-chain", sizeOf(a) > 2);
+    });
+
     this.tiles.forEach(function (el, id) {
-      var count = partners.get(id) || 0;
-      var want = count === 1 ? side.get(id) : count > 1 ? "is-glued-many" : undefined;
+      var size = sizeOf(id);
+      var want = size === 2 ? side.get(id) : size > 2 ? "is-glued-many" : undefined;
       var has = GLUE.filter(function (c) { return el.classList.contains(c); })[0];
       if (want === has) return;
       if (has) el.classList.remove(has);
@@ -446,8 +465,8 @@
       self.kill(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 100 });
     });
 
-    this.applyGlue(pairs, delay);
     this.addBridges(pairs, delay);
+    this.applyGlue(pairs, delay);
   };
 
   // Add bridges for pairs that don't have one yet; they grow in after `delay`.
@@ -747,7 +766,10 @@
         ], { duration: CHARGE, easing: "ease-out", fill: "forwards" });
       });
     });
-    this.later(at, function () { self.burst(group, els); });
+    this.later(at, function () {
+      self.burst(group, els);
+      if (self.finalPairs) self.applyGlue(self.finalPairs, 0);
+    });
   };
 
   // Elements of a group (tiles and the bridges between them), taken out of
@@ -761,9 +783,11 @@
       if (el) els.push(el);
       self.tiles.delete(t.id);
     });
+    // Joints go with the group, including joints to a tile that stays (a
+    // bomb blast can take one tile of a glued pair).
     this.bridges.forEach(function (el, key) {
       var parts = key.split("-").map(Number);
-      if (ids.has(parts[0]) && ids.has(parts[1])) {
+      if (ids.has(parts[0]) || ids.has(parts[1])) {
         els.push(el);
         self.bridges.delete(key);
       }
@@ -773,6 +797,7 @@
 
   HTMLActuator.prototype.renderMove = function (info) {
     var self = this;
+    this.finalPairs = Logic.findPairs(info.size, info.tiles);
     var groups = info.groups.filter(function (g) { return !g.late; });
     var late = info.groups.filter(function (g) { return g.late; });
     var clearing = new Set();
