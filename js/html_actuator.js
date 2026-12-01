@@ -54,6 +54,7 @@
     this.board = document.querySelector(".board");
     this.cellLayer = document.querySelector(".board-cells");
     this.tileLayer = document.querySelector(".board-tiles");
+    this.mirrorGlow(document.querySelector(".board-glow"));
     this.fxLayer = document.querySelector(".board-fx");
     this.overlay = document.querySelector(".game-over");
     this.overlayScore = document.querySelector(".game-over-score");
@@ -83,6 +84,40 @@
     // The system "reduce motion" setting picks the Smooth style by default
     // (see application.js); the animations themselves follow the chosen style.
   }
+
+  // Keeps a twin of every tile and joint in the glow layer: same classes
+  // and same position (so it slides along), but only its glow is drawn.
+  HTMLActuator.prototype.mirrorGlow = function (glowLayer) {
+    var tileLayer = this.tileLayer;
+    if (!glowLayer || typeof MutationObserver !== "function") return;
+    var twins = new WeakMap();
+    var copy = function (el) {
+      var twin = twins.get(el);
+      if (!twin) return;
+      twin.className = el.className;
+      twin.setAttribute("style", el.getAttribute("style") || "");
+    };
+    new MutationObserver(function (records) {
+      records.forEach(function (r) {
+        if (r.type === "childList" && r.target === tileLayer) {
+          Array.prototype.forEach.call(r.removedNodes, function (node) {
+            var twin = twins.get(node);
+            if (twin) twin.remove();
+            twins.delete(node);
+          });
+          Array.prototype.forEach.call(r.addedNodes, function (node) {
+            if (node.nodeType !== 1 || twins.has(node)) return;
+            var twin = document.createElement("div");
+            twins.set(node, twin);
+            glowLayer.appendChild(twin);
+            copy(node);
+          });
+        } else if (r.type === "attributes" && r.target.parentNode === tileLayer) {
+          copy(r.target);
+        }
+      });
+    }).observe(tileLayer, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+  };
 
   HTMLActuator.prototype.setMotion = function (name) {
     this.motionName = MOTIONS[name] ? name : "jelly";
@@ -127,6 +162,7 @@
   HTMLActuator.prototype.kill = function (el, keyframes, options) {
     var self = this;
     this.dying.add(el);
+    el.classList.add("is-dying");
     var anim = this.animate(el.firstElementChild || el, keyframes, options);
     if (!anim) {
       this.dying.delete(el);
@@ -523,6 +559,7 @@
 
     els.forEach(function (el) {
       self.dying.add(el);
+      el.classList.add("is-dying");
       // Bridges sit under the tiles and would show through them as the
       // tiles fade, so they go first.
       var anim = el.classList.contains("bridge") ?

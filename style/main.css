@@ -421,10 +421,55 @@ body {
 }
 
 .board-cells,
+.board-glow,
 .board-tiles,
 .board-fx {
   position: absolute;
   inset: 0;
+}
+
+.board-glow {
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+.board-glow .tile::before,
+.board-glow .bridge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--tile-r) * 1%);
+  transition: opacity 0.25s;
+}
+.board-glow .bridge.is-h::before {
+  inset: 0 calc(-50% * (1 + var(--g)));
+  border-radius: calc(var(--tile-r) * 1% / (2 + var(--g)))/calc(var(--tile-r) * 1%);
+}
+.board-glow .bridge.is-v::before {
+  inset: calc(-50% * (1 + var(--g))) 0;
+  border-radius: calc(var(--tile-r) * 1%)/calc(var(--tile-r) * 1% / (2 + var(--g)));
+}
+.board-glow .is-glued-top::before,
+.board-glow .is-glued-bottom::before,
+.board-glow .is-glued-left::before,
+.board-glow .is-glued-right::before,
+.board-glow .is-glued-many::before,
+.board-glow .is-rainbow::before,
+.board-glow .is-bomb::before {
+  box-shadow: none !important;
+}
+.board-glow .is-waiting::before,
+.board-glow .is-dying::before {
+  opacity: 0;
+}
+
+.board.is-over .board-glow,
+.board.is-dimmed .board-glow {
+  opacity: 0.3;
+}
+
+.board-tiles {
+  z-index: 2;
 }
 
 .board-fx {
@@ -554,6 +599,9 @@ body {
 .theme-soft .tile-inner,
 .theme-soft .bridge-inner {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.05));
+}
+.theme-soft .board-glow .tile::before,
+.theme-soft .board-glow .bridge::before {
   box-shadow: 0 2px 12px -4px color-mix(in srgb, var(--c) 45%, transparent);
 }
 
@@ -563,6 +611,9 @@ body {
 .theme-flat .tile-inner,
 .theme-flat .bridge-inner {
   background-image: none;
+}
+.theme-flat .board-glow .tile::before,
+.theme-flat .board-glow .bridge::before {
   box-shadow: none;
 }
 
@@ -573,6 +624,9 @@ body {
 .theme-round .tile-inner,
 .theme-round .bridge-inner {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 60%);
+}
+.theme-round .board-glow .tile::before,
+.theme-round .board-glow .bridge::before {
   box-shadow: 0 2px 10px -5px color-mix(in srgb, var(--c) 40%, transparent);
 }
 
@@ -583,6 +637,9 @@ body {
 .theme-neon .tile-inner,
 .theme-neon .bridge-inner {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.12));
+}
+.theme-neon .board-glow .tile::before,
+.theme-neon .board-glow .bridge::before {
   box-shadow: 0 0 16px -1px color-mix(in srgb, var(--c) 75%, transparent), 0 0 3px color-mix(in srgb, var(--c) 70%, transparent);
 }
 .theme-neon .board {

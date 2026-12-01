@@ -34,6 +34,11 @@ $yellow: #ffcb00;
 $font: "Clear Sans", "Helvetica Neue", Arial, sans-serif;
 $ease-out: cubic-bezier(.25, .8, .35, 1);
 
+// Glued pairs: from the joint to a far edge, and the tile radius along the pair
+$pair-reach: calc(-50% * (1 + var(--g)));                       // joint to far edge
+$pair-radius-long: calc(var(--tile-r) * 1% / (2 + var(--g)));   // tile radius along the pair
+$pair-radius: calc(var(--tile-r) * 1%);
+
 :root {
   color-scheme: dark;
   --bg-top: #322949;
@@ -398,11 +403,57 @@ body {
 }
 
 .board-cells,
+.board-glow,
 .board-tiles,
 .board-fx {
   position: absolute;
   inset: 0;
 }
+
+// The glow of every tile and joint lives in its own layer under all tiles
+// (html_actuator.js mirrors the tiles there), so a glow never lies on top of
+// another tile or joint and can't streak across a piece.
+.board-glow {
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity .6s;
+
+  .tile::before,
+  .bridge::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: calc(var(--tile-r) * 1%);
+    transition: opacity .25s;
+  }
+
+  .bridge.is-h::before {
+    inset: 0 $pair-reach;
+    border-radius: #{$pair-radius-long} / #{$pair-radius};
+  }
+
+  .bridge.is-v::before {
+    inset: $pair-reach 0;
+    border-radius: #{$pair-radius} / #{$pair-radius-long};
+  }
+
+  // Glued tiles glow as a piece, through their joints
+  .is-glued-top::before,
+  .is-glued-bottom::before,
+  .is-glued-left::before,
+  .is-glued-right::before,
+  .is-glued-many::before,
+  .is-rainbow::before,
+  .is-bomb::before { box-shadow: none !important; }
+
+  .is-waiting::before,
+  .is-dying::before { opacity: 0; }
+}
+
+.board.is-over .board-glow,
+.board.is-dimmed .board-glow { opacity: .3; }
+
+.board-tiles { z-index: 2; }
 
 .board-fx {
   z-index: 5;
@@ -458,9 +509,6 @@ body {
 // tiles' light gradient is stretched over the whole piece. Glued tiles scale
 // around the pair's center, so the pair squashes and wobbles as one.
 
-$pair-reach: calc(-50% * (1 + var(--g)));                       // joint to far edge
-$pair-radius-long: calc(var(--tile-r) * 1% / (2 + var(--g)));   // tile radius along the pair
-$pair-radius: calc(var(--tile-r) * 1%);
 
 .bridge {
   z-index: 1;
@@ -542,6 +590,10 @@ $piece-height: calc(var(--pr, 1) + (var(--pr, 1) - 1) * var(--g)); // in tile he
   .tile-inner,
   .bridge-inner {
     background-image: $shade;
+  }
+
+  .board-glow .tile::before,
+  .board-glow .bridge::before {
     box-shadow: $glow;
   }
 }
