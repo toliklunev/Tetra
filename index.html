@@ -27,7 +27,19 @@
 
   <main class="container">
     <header class="heading">
-      <h1 class="title">Tetra</h1>
+      <h1 class="title">
+        <svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true">
+          <defs><linearGradient id="mark-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient></defs>
+          <rect width="100" height="100" rx="9" fill="#000"/>
+          <rect x="8" y="8" width="84" height="38.5" rx="4" fill="#47dfff"/>
+          <rect x="8" y="8" width="84" height="38.5" rx="4" fill="url(#mark-shade)"/>
+          <rect x="8" y="53.5" width="38.5" height="38.5" rx="4" fill="#ffcb00"/>
+          <rect x="8" y="53.5" width="38.5" height="38.5" rx="4" fill="url(#mark-shade)"/>
+          <rect x="53.5" y="53.5" width="38.5" height="38.5" rx="4" fill="#ff3535"/>
+          <rect x="53.5" y="53.5" width="38.5" height="38.5" rx="4" fill="url(#mark-shade)"/>
+        </svg>
+        <span class="title-text">Tetra</span>
+      </h1>
       <div class="scores">
         <div class="next-box" title="Color of the tile that comes after your move (sometimes two)"><span class="label">Next</span><span class="next-tiles"></span><span class="next-timer" hidden></span></div>
         <div class="score-box" aria-live="polite"><span class="label">Score</span><span class="value">0</span></div>

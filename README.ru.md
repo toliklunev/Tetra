@@ -1,4 +1,4 @@
-# Tetra
+<h1 align="center"><img src="meta/logo.png" alt="Tetra" width="420"></h1>
 
 [English](README.md) | **Русский**
 
