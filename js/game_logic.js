@@ -85,8 +85,10 @@
   // Slide every tile to the wall in the given direction. Tiles never combine.
   // Glued pieces move as one solid shape: a piece stops as soon as any of its
   // tiles is blocked, so tiles of one color that touch never come apart.
+  // With `catchOn`, a sliding piece that passes right by a tile of its color
+  // that has already stopped catches on to it and stops there.
   // Returns a Map of tile id -> { x, y }.
-  function slide(size, tiles, direction) {
+  function slide(size, tiles, direction, catchOn) {
     var v = VECTORS[direction];
     var owner = [];
     for (var x = 0; x < size; x++) owner.push(new Array(size).fill(-1));
@@ -94,7 +96,7 @@
     var list = pieces(size, tiles).map(function (piece, i) {
       var cells = piece.map(function (t) {
         owner[t.x][t.y] = i;
-        return { id: t.id, x: t.x, y: t.y };
+        return { id: t.id, x: t.x, y: t.y, color: t.color, kind: t.kind };
       });
       // How close the piece is to the wall it slides toward (front first)
       var front = Math.min.apply(null, cells.map(function (c) {
@@ -120,17 +122,21 @@
       });
     }
 
-    // Front pieces first; repeat until nothing moves (a piece can be freed
-    // by one that moved after it).
-    var movedAny = true;
-    while (movedAny) {
-      movedAny = false;
-      list.forEach(function (piece) {
-        while (canStep(piece)) {
-          step(piece);
-          movedAny = true;
-        }
-      });
+    if (catchOn) {
+      slideCatching(list, owner, canStep, step, size);
+    } else {
+      // Front pieces first; repeat until nothing moves (a piece can be freed
+      // by one that moved after it).
+      var movedAny = true;
+      while (movedAny) {
+        movedAny = false;
+        list.forEach(function (piece) {
+          while (canStep(piece)) {
+            step(piece);
+            movedAny = true;
+          }
+        });
+      }
     }
 
     var result = new Map();
@@ -138,6 +144,68 @@
       piece.cells.forEach(function (c) { result.set(c.id, { x: c.x, y: c.y }); });
     });
     return result;
+  }
+
+  // All pieces slide together, one cell per tick. A piece that can't move
+  // in a tick has stopped for good. After each tick, a moving piece that sits
+  // side by side with a stopped tile of its color catches on and stops too.
+  function slideCatching(list, owner, canStep, step, size) {
+    var byIndex = {};
+    list.forEach(function (piece) { byIndex[piece.index] = piece; });
+    var stopped = new Set();
+
+    function tileAt(x, y) {
+      var piece = byIndex[owner[x][y]];
+      if (!piece) return null;
+      for (var i = 0; i < piece.cells.length; i++) {
+        if (piece.cells[i].x === x && piece.cells[i].y === y) return piece.cells[i];
+      }
+      return null;
+    }
+
+    function catches(piece) {
+      return piece.cells.some(function (c) {
+        return NEIGHBORS.some(function (d) {
+          var x = c.x + d.x, y = c.y + d.y;
+          if (!inside(size, x, y)) return false;
+          var other = owner[x][y];
+          if (other === -1 || other === piece.index || !stopped.has(other)) return false;
+          var t = tileAt(x, y);
+          return t && glues(t, c);
+        });
+      });
+    }
+
+    for (var guard = 0; guard < size * size + 1; guard++) {
+      // One tick: move every piece that can move one cell (repeat within the
+      // tick, since a piece can be freed by one that moved after it).
+      var movedNow = new Set();
+      var progress = true;
+      while (progress) {
+        progress = false;
+        list.forEach(function (piece) {
+          if (stopped.has(piece.index) || movedNow.has(piece.index) || !canStep(piece)) return;
+          step(piece);
+          movedNow.add(piece.index);
+          progress = true;
+        });
+      }
+      list.forEach(function (piece) {
+        if (!movedNow.has(piece.index)) stopped.add(piece.index);
+      });
+      if (!movedNow.size) break;
+
+      // Catching can chain: a piece that just caught on can catch the next.
+      var changed = true;
+      while (changed) {
+        changed = false;
+        list.forEach(function (piece) {
+          if (stopped.has(piece.index) || !catches(piece)) return;
+          stopped.add(piece.index);
+          changed = true;
+        });
+      }
+    }
   }
 
   function moved(tiles, positions) {

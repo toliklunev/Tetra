@@ -31,6 +31,7 @@
     this.colorRamp = config.colorsGrow;           // { from, every, upTo }
     this.colorsGrowOn = !!config.colorsGrowOn;
     this.timerOn = !!config.timerOn;
+    this.catchOn = !!config.catchOn;              // sliding tiles catch on to their color
     this.timerPaused = false;
     this.started = false;                         // the timer waits for the first move
 
@@ -91,23 +92,23 @@
     this.specialsOn = { rainbow: !!on.rainbow, bomb: ["random", "squares", "off"].indexOf(bomb) !== -1 ? bomb : "random" };
   };
 
-  // Squares mode: a burst group with a 2x2 square earns a bomb, which lands
-  // right where the square was (its top-left cell), unless a bomb is already
-  // on the board. Adds the bomb to `tiles` and returns { tile, corner }, or
-  // null.
-  GameManager.prototype.rewardBomb = function (groups, tiles) {
-    if (this.specialsOn.bomb !== "squares") return null;
-    if (tiles.some(function (t) { return t.kind === "bomb"; })) return null;
-    for (var i = 0; i < groups.length; i++) {
-      if (groups[i].bomb) continue;
-      var square = Logic.findSquare(groups[i].tiles);
-      if (!square || tiles.some(function (t) { return t.x === square.x && t.y === square.y; })) continue;
+  // Squares mode: every burst group with a 2x2 square earns a bomb, which
+  // lands right where the square was (its top-left cell). Here any number of
+  // bombs can be on the board (only Random mode keeps it to one). Adds the
+  // bombs to `tiles` and returns [{ tile, corner, late }].
+  GameManager.prototype.rewardBombs = function (groups, tiles) {
+    var rewards = [];
+    if (this.specialsOn.bomb !== "squares") return rewards;
+    groups.forEach(function (group) {
+      if (group.bomb) return;
+      var square = Logic.findSquare(group.tiles);
+      if (!square || tiles.some(function (t) { return t.x === square.x && t.y === square.y; })) return;
       var bomb = { id: this.state.nextId++, x: square.x, y: square.y, color: 0, kind: "bomb",
         timer: this.specialRules.bombTimer };
       tiles.push(bomb);
-      return { tile: copy(bomb), corner: square, late: !!groups[i].late };
-    }
-    return null;
+      rewards.push({ tile: copy(bomb), corner: square, late: !!group.late });
+    }, this);
+    return rewards;
   };
 
   // ---- Timer: new tiles also come on their own, faster as the score grows.
@@ -115,6 +116,12 @@
   GameManager.prototype.interval = function () {
     var t = this.timerRules;
     return Math.max(t.min, t.start * Math.pow(0.5, this.state.score / t.halfEvery));
+  };
+
+  // Catch setting: a tile that slides right by a stopped tile of its color
+  // catches on to it (see Logic.slide).
+  GameManager.prototype.setCatch = function (on) {
+    this.catchOn = on;
   };
 
   GameManager.prototype.setTimerOn = function (on) {
@@ -151,7 +158,7 @@
     var before = state.tiles.map(function (t) { return copy(t); });
     var spawn = this.spawnNext(before.map(function (t) { return copy(t); }));
     var groups = spawn.groups;
-    var bombEarned = this.rewardBomb(groups, spawn.tiles);
+    var bombsEarned = this.rewardBombs(groups, spawn.tiles);
     var multiplier = groups.length;
     var points = 0;
     groups.forEach(function (g) {
@@ -170,7 +177,7 @@
       spawned: spawn.spawned,
       points: points,
       multiplier: multiplier,
-      bombEarned: bombEarned
+      bombsEarned: bombsEarned
     });
     this.scheduleTick();
   };
@@ -255,7 +262,7 @@
     var state = this.state;
     if (state.over || this.confirming) return;
 
-    var positions = Logic.slide(this.size, state.tiles, direction);
+    var positions = Logic.slide(this.size, state.tiles, direction, this.catchOn);
     if (!Logic.moved(state.tiles, positions)) {
       this.actuator.nudge(direction);
       return;
@@ -273,12 +280,12 @@
 
     // A square earns its bomb before the new tile comes, so the tile can't
     // take the bomb's cell; a square completed by the new tile earns it after.
-    var bombEarned = this.rewardBomb(groups, tiles);
+    var bombsEarned = this.rewardBombs(groups, tiles);
     var spawn = this.spawnNext(tiles);
     tiles = spawn.tiles;
     var spawned = spawn.spawned;
     groups = groups.concat(spawn.groups);
-    if (!bombEarned) bombEarned = this.rewardBomb(spawn.groups, tiles);
+    bombsEarned = bombsEarned.concat(this.rewardBombs(spawn.groups, tiles));
 
     var streak = groups.length ? state.streak + 1 : 0;
     var multiplier = Logic.comboMultiplier(streak, groups.length);
@@ -301,7 +308,7 @@
       spawned: spawned,
       points: points,
       multiplier: multiplier,
-      bombEarned: bombEarned
+      bombsEarned: bombsEarned
     });
     this.started = true;
     this.scheduleTick();

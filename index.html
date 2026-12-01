@@ -96,6 +96,10 @@
             <button type="button" data-action="choose" data-setting="bombs" data-value="off">Off</button>
           </span>
         </div>
+        <button type="button" class="button toggle" data-action="toggle" data-setting="catch" aria-pressed="false" title="A sliding tile catches on to a tile of its color it passes right by">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="11" y="13" width="7" height="7" rx="1.5"/><path d="M14 4h6v6"/><path d="M20 4l-6 6"/></svg>
+          <span>Catch <span class="state"></span></span>
+        </button>
         <button type="button" class="button toggle" data-action="toggle" data-setting="timer" aria-pressed="true" title="New tiles also come on their own, faster as the score grows">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9.5 2.5h5"/></svg>
           <span>Timer <span class="state"></span></span>
@@ -148,7 +152,7 @@
     </section>
 
     <section class="help">
-      <p><strong>How to play.</strong> Every move slides all tiles to the wall. Tiles of one color that touch stick together. Gather a big enough group of one color and it bursts: three tiles on smaller boards, four on 7×7 and 8×8 (the line under the board says which). Bigger groups score more, and bursts on several moves in a row score a combo. <strong>Next</strong> shows what comes after your move: a tile, sometimes a pair of tiles, and now and then a <strong>rainbow</strong> tile that matches any color or a <strong>bomb</strong> that blows up the 3×3 square around it when its counter runs out (each can be switched off below; with Bombs set to For squares, a bomb drops in only where you burst a 2×2 square). With <strong>Timer</strong> on, new tiles also come on their own (the bar under Next shows when), and faster as your score grows. With <strong>More colors</strong> on, a game starts with fewer colors and a new one joins every 200 points. The game ends when no tile can move.</p>
+      <p><strong>How to play.</strong> Every move slides all tiles to the wall. Tiles of one color that touch stick together, and with <strong>Catch</strong> on a sliding tile catches on to a tile of its color it passes right by. Gather a big enough group of one color and it bursts: three tiles on smaller boards, four on 7×7 and 8×8 (the line under the board says which). Bigger groups score more, and bursts on several moves in a row score a combo. <strong>Next</strong> shows what comes after your move: a tile, sometimes a pair of tiles, and now and then a <strong>rainbow</strong> tile that matches any color or a <strong>bomb</strong> that blows up the 3×3 square around it when its counter runs out (each can be switched off below; with Bombs set to For squares, a bomb drops in only where you burst a 2×2 square). With <strong>Timer</strong> on, new tiles also come on their own (the bar under Next shows when), and faster as your score grows. With <strong>More colors</strong> on, a game starts with fewer colors and a new one joins every 200 points. The game ends when no tile can move.</p>
       <p class="keys">
         <span><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or swipe: move</span>
         <span><kbd>Z</kbd> undo</span>

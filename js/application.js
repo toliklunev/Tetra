@@ -31,7 +31,9 @@
   };
 
   // Settings in the game (saved in the browser): on/off switches and choices.
-  var SWITCHES = { sound: true, symbols: false, rainbow: true, timer: true, colors: true };
+  // Catch is off by default: a tile that catches on right next to a piece
+  // can complete a group and burst a piece the player was still building.
+  var SWITCHES = { sound: true, symbols: false, rainbow: true, timer: true, colors: true, "catch": false };
   // The first value is the default. With the system "reduce motion" setting
   // the default motion is Smooth (no wobble, no shake).
   var calm = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -137,6 +139,7 @@
         game.setPairKind(settings.pairs);
         game.setSpecials({ rainbow: settings.rainbow, bomb: settings.bombs });
         game.setTimerOn(settings.timer);
+        game.setCatch(settings["catch"]);
         game.setColorsGrow(settings.colors);
       }
       Object.keys(SWITCHES).forEach(function (name) {
@@ -219,6 +222,7 @@
     rules.pairKind = settings.settings.pairs;
     rules.specialsOn = { rainbow: settings.settings.rainbow, bomb: settings.settings.bombs };
     rules.timerOn = settings.settings.timer;
+    rules.catchOn = settings.settings["catch"];
     rules.colorsGrowOn = settings.settings.colors;
     var game = root.tetraGame = new root.GameManager(rules, storage, actuator, input);
     settings.attach(game);
