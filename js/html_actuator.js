@@ -553,28 +553,20 @@
 
   // ---- effects --------------------------------------------------------------
 
-  HTMLActuator.prototype.burst = function (group, els) {
+  HTMLActuator.prototype.burst = function (group, piece) {
     var self = this;
     var side = this.board.getBoundingClientRect().width;
+    var swell = this.m.swell;
 
-    els.forEach(function (el) {
-      self.dying.add(el);
-      el.classList.add("is-dying");
-      // Bridges sit under the tiles and would show through them as the
-      // tiles fade, so they go first.
-      var anim = el.classList.contains("bridge") ?
-        self.animate(el.firstElementChild, [{ opacity: 1 }, { opacity: 0 }],
-          { duration: 50, fill: "forwards" }) :
-        self.animate(el.firstElementChild, [
-          { transform: "scale(1)", filter: "brightness(1.25)", opacity: 1 },
-          { transform: "scale(.7)", filter: "brightness(1.4)", opacity: 0 }
-        ], { duration: 200, easing: "ease-in", fill: "forwards" });
-      var done = function () {
-        self.dying.delete(el);
-        el.remove();
-      };
-      if (anim) anim.onfinish = done; else done();
-    });
+    var anim = this.animate(piece, [
+      { transform: "scale(" + swell + ")", filter: "brightness(1.25)", opacity: 1 },
+      { transform: "scale(" + swell * 0.6 + ")", filter: "brightness(1.5)", opacity: 0 }
+    ], { duration: 220, easing: "ease-in", fill: "forwards" });
+    var done = function () {
+      self.dying.delete(piece);
+      piece.remove();
+    };
+    if (anim) anim.onfinish = done; else done();
 
 
     var cx = 0, cy = 0, cell = 0;
@@ -844,21 +836,60 @@
   };
 
   // Charge a group, then burst it `at` ms from now.
+  // A group bursts as one piece: when it lights up, its tiles and joints
+  // move into one wrapper that scales and fades around the group's center
+  // (the wrapper is drawn as a single layer, so where tiles and joints
+  // overlap nothing shows through as it fades).
   HTMLActuator.prototype.scheduleBurst = function (group, els, at) {
     var self = this;
+    var piece = null;
     this.later(at - CHARGE, function () {
-      els.forEach(function (el) {
-        if (el.classList.contains("bridge")) return;
-        self.animate(el.firstElementChild, [
-          { filter: "brightness(1)", scale: "1" },
-          { filter: "brightness(1.25)", scale: String(self.m.swell) }
-        ], { duration: CHARGE, easing: "ease-out", fill: "forwards" });
-      });
+      piece = self.gather(group, els);
+      self.animate(piece, [
+        { filter: "brightness(1)", transform: "scale(1)" },
+        { filter: "brightness(1.25)", transform: "scale(" + self.m.swell + ")" }
+      ], { duration: CHARGE, easing: "ease-out", fill: "forwards" });
     });
     this.later(at, function () {
-      self.burst(group, els);
+      self.burst(group, piece || self.gather(group, els));
       if (self.finalPairs) self.applyGlue(self.finalPairs, 0);
     });
+  };
+
+  // Moves a group's elements into one wrapper centered on the group (on the
+  // bomb, for a blast).
+  HTMLActuator.prototype.gather = function (group, els) {
+    var self = this;
+    var piece = document.createElement("div");
+    piece.className = "burst-piece";
+    var cx = 0, cy = 0;
+    if (group.bomb) {
+      var b = this.center(group.bomb.x, group.bomb.y);
+      cx = b.x;
+      cy = b.y;
+    } else {
+      group.tiles.forEach(function (t) {
+        var c = self.center(t.x, t.y);
+        cx += c.x / group.tiles.length;
+        cy += c.y / group.tiles.length;
+      });
+    }
+    piece.style.transformOrigin = cx * 100 + "% " + cy * 100 + "%";
+    this.tileLayer.appendChild(piece);
+    els.forEach(function (el) {
+      // A piece that formed on this very move bursts whole: finish its
+      // sticking (and any landing wobble) at once.
+      el.classList.remove("is-waiting");
+      // (Endless animations, like a rainbow tile's spin, keep running.)
+      (el.getAnimations ? el.getAnimations({ subtree: true }) : []).forEach(function (a) {
+        var end = a.effect && a.effect.getComputedTiming().endTime;
+        if (isFinite(end)) a.finish();
+      });
+      self.dying.delete(el);
+      piece.appendChild(el);
+    });
+    this.dying.add(piece);
+    return piece;
   };
 
   // Elements of a group (tiles and the bridges between them), taken out of

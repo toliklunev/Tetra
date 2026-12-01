@@ -471,6 +471,13 @@ body {
 
 .board-tiles { z-index: 2; }
 
+// A bursting group, gathered into one layer (see HTMLActuator.gather)
+.burst-piece {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 .board-fx {
   z-index: 5;
   pointer-events: none;
