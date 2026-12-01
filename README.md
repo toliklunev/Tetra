@@ -12,11 +12,12 @@ A color-matching puzzle. Slide the tiles, gather groups of one color to make the
 
 - Every move slides all tiles as far as they go in the chosen direction. Unlike 2048, tiles never combine.
 - Neighboring tiles of one color stick together and move as one solid piece, whatever its shape.
+- With **Catch** on (off by default), a sliding tile that passes right by a tile of its color that has already stopped catches on to it and stops there.
 - A big enough group of one color bursts: three tiles on boards up to 6×6, four tiles on 7×7 and 8×8. The line under the board shows the rule for the current board.
 - A group of *n* tiles scores *n* × (*n* − 2) points: 3 for three tiles, 8 for four, 15 for five.
 - **Combo.** Bursts on several moves in a row multiply the points: ×2 on the second move in a row, ×3 on the third, and so on. Every extra group burst by the same move adds one more to the multiplier.
 - After every move a new tile appears in a random free cell. **Next** shows what comes in advance. About one move in ten brings a pair of tiles instead: by default two glued tiles of one color; the **Pairs** setting switches to two different colors side by side, or a mix of both.
-- Now and then a special tile comes instead: a **rainbow** tile, which counts as any color in a group, or a **bomb**, which blows up the 3×3 square around it when its counter runs out (it counts down on every move; a blast scores a point per tile). **Rainbows** switches rainbow tiles on and off. **Bombs** picks how bombs come: *Random* (now and then instead of a tile), *For squares* (only as a reward: burst a group that holds a 2×2 square, and a bomb drops in where the square was) or *Off*. Only one bomb is on the board at a time.
+- Now and then a special tile comes instead: a **rainbow** tile, which counts as any color in a group, or a **bomb**, which blows up the 3×3 square around it when its counter runs out (it counts down on every move; a blast scores a point per tile). **Rainbows** switches rainbow tiles on and off. **Bombs** picks how bombs come: *Random* (now and then instead of a tile), *For squares* (only as a reward: burst a group that holds a 2×2 square, and a bomb drops in where the square was) or *Off*. With Random, only one bomb is on the board at a time; For squares gives a bomb for every square.
 - With **Timer** on (the default), new tiles also come on their own if you take your time: every 5 seconds at first, twice as often every 300 points, but not more often than every 0.9 seconds. The bar under Next counts down. The timer starts with your first move and waits while the page is hidden or the New game question is open.
 - With **More colors** on (the default), a game starts with two colors fewer than the board's usual count and gets one more every 200 points, up to two more than usual.
 - A new tile never lands next to its own color while there is another free cell. If it has to and completes a group, the group bursts right away.
@@ -45,6 +46,7 @@ Bigger boards have more colors or need bigger groups (the Colors column is the u
 | Sound and vibration | `M` | **Sound** under the board |
 | Symbols on tiles | | **Symbols** under the board |
 | Rainbow tiles | | **Rainbows** under the board |
+| Sliding tiles catch on to their color | | **Catch** under the board (off by default) |
 | How bombs come | | **Bombs** under the board: Random, For squares, Off |
 | New tiles on a timer | | **Timer** under the board |
 | Colors that grow with the score | | **More colors** under the board |
