@@ -26,6 +26,13 @@
     this.pairKind = config.pairKind || "same"; // see Logic.nextSpawn
     this.specialRules = config.specials;          // { rainbow, bomb, bombTimer }
     this.specialsOn = config.specialsOn !== false;
+    this.timerRules = config.timer;               // { start, min, halfEvery }, ms and points
+    this.allWeights = config.weights;             // weights of all colors
+    this.colorRamp = config.colorsGrow;           // { from, every, upTo }
+    this.colorsGrowOn = !!config.colorsGrowOn;
+    this.timerOn = !!config.timerOn;
+    this.timerPaused = false;
+    this.started = false;                         // the timer waits for the first move
 
     input.on("move", this.move.bind(this));
     input.on("undo", this.undo.bind(this));
@@ -42,8 +49,31 @@
   // Rules of the current board: color weights, the smallest group that
   // bursts and the chance of a pair of tiles instead of one tile. Bigger
   // boards use more colors or bigger groups.
-  GameManager.prototype.rules = function () {
-    return this.boards[this.size];
+  // With the More colors setting, a game starts with fewer colors and gets
+  // one more every `every` points (from `from` to `upTo` around the board's
+  // usual count).
+  GameManager.prototype.colorCount = function (score) {
+    var board = this.boards[this.size];
+    var base = board.colors || board.weights.length;
+    var all = (this.allWeights || board.weights).length;
+    var ramp = this.colorRamp;
+    if (!this.colorsGrowOn || !ramp) return Math.min(base, all);
+    var count = base + ramp.from + Math.floor(score / ramp.every);
+    return Math.max(3, Math.min(base + ramp.upTo, all, count));
+  };
+
+  GameManager.prototype.rules = function (score) {
+    var board = this.boards[this.size];
+    if (score === undefined) score = this.state ? this.state.score : 0;
+    return {
+      weights: (this.allWeights || board.weights).slice(0, this.colorCount(score)),
+      group: board.group,
+      pairs: board.pairs
+    };
+  };
+
+  GameManager.prototype.setColorsGrow = function (on) {
+    this.colorsGrowOn = on;
   };
 
   // Kind of two-tile pieces for the tiles that come after the current Next.
@@ -54,6 +84,69 @@
   // Rainbow tiles and bombs on or off (from the tile after the current Next).
   GameManager.prototype.setSpecials = function (on) {
     this.specialsOn = on;
+  };
+
+  // ---- Timer: new tiles also come on their own, faster as the score grows.
+
+  GameManager.prototype.interval = function () {
+    var t = this.timerRules;
+    return Math.max(t.min, t.start * Math.pow(0.5, this.state.score / t.halfEvery));
+  };
+
+  GameManager.prototype.setTimerOn = function (on) {
+    this.timerOn = on;
+    this.scheduleTick();
+  };
+
+  // While the page is hidden the timer waits.
+  GameManager.prototype.pauseTimer = function (paused) {
+    this.timerPaused = paused;
+    this.scheduleTick();
+  };
+
+  GameManager.prototype.scheduleTick = function () {
+    if (this.tickTimer && typeof root.clearTimeout === "function") root.clearTimeout(this.tickTimer);
+    this.tickTimer = null;
+    var running = this.timerOn && this.started && this.timerRules && !this.state.over &&
+      !this.confirming && !this.timerPaused && typeof root.setTimeout === "function";
+    if (!running) {
+      this.actuator.showTimer(0);
+      return;
+    }
+    var ms = this.interval();
+    this.actuator.showTimer(ms);
+    this.tickTimer = root.setTimeout(this.tick.bind(this), ms);
+  };
+
+  // Time is up: what Next shows comes without a move. Groups it completes
+  // burst as usual (a combo only counts moves, so the streak stays).
+  GameManager.prototype.tick = function () {
+    var state = this.state;
+    if (state.over || this.confirming) return;
+
+    var before = state.tiles.map(function (t) { return copy(t); });
+    var spawn = this.spawnNext(before.map(function (t) { return copy(t); }));
+    var groups = spawn.groups;
+    var multiplier = groups.length;
+    var points = 0;
+    groups.forEach(function (g) {
+      g.points = g.base * multiplier;
+      points += g.points;
+    });
+
+    state.tiles = spawn.tiles.map(function (t) { return copy(t); });
+    state.score += points;
+    state.over = !Logic.canMove(this.size, state.tiles);
+
+    this.render({
+      type: "tick",
+      slid: before,
+      groups: groups,
+      spawned: spawn.spawned,
+      points: points,
+      multiplier: multiplier
+    });
+    this.scheduleTick();
   };
 
   GameManager.prototype.history = function () {
@@ -67,25 +160,32 @@
     this.state = saved || this.freshState();
     this.state.over = !Logic.canMove(this.size, this.state.tiles);
     this.bestAtStart = this.storage.getBestScore(this.size);
+    this.started = false;
     this.render({ type: reason });
+    this.scheduleTick();
   };
 
   GameManager.prototype.freshState = function () {
     var state = { tiles: [], score: 0, over: false, nextId: 1, streak: 0 };
     for (var i = 0; i < START_TILES; i++) {
-      var spawn = Logic.chooseSpawn(this.size, state.tiles, this.rules().weights);
+      var spawn = Logic.chooseSpawn(this.size, state.tiles, this.rules(0).weights);
       if (spawn) {
         state.tiles.push({ id: state.nextId++, x: spawn.x, y: spawn.y, color: spawn.color });
       }
     }
-    state.next = this.nextSpawn();
+    state.next = this.nextSpawn(state.tiles, 0);
     return state;
   };
 
-  GameManager.prototype.nextSpawn = function () {
-    var rules = this.rules();
-    return Logic.nextSpawn(rules.weights, rules.pairs, undefined, this.pairKind,
-      this.specialsOn ? this.specialRules : null);
+  // What comes after the next move. At most one bomb is on the board at a
+  // time: while one is there (in `tiles`), no other comes.
+  GameManager.prototype.nextSpawn = function (tiles, score) {
+    var rules = this.rules(score);
+    var specials = this.specialsOn ? this.specialRules : null;
+    if (specials && (tiles || []).some(function (t) { return t.kind === "bomb"; })) {
+      specials = { rainbow: specials.rainbow, bomb: 0, bombTimer: specials.bombTimer };
+    }
+    return Logic.nextSpawn(rules.weights, rules.pairs, undefined, this.pairKind, specials);
   };
 
   GameManager.prototype.validState = function (state) {
@@ -105,7 +205,7 @@
     });
     if (!ok) return null;
 
-    var weights = this.rules().weights;
+    var weights = (this.allWeights || this.boards[size].weights);
     var validColor = function (c) {
       return Number.isInteger(c) && c >= 1 && c <= weights.length && weights[c - 1] > 0;
     };
@@ -118,7 +218,7 @@
       score: Number.isFinite(state.score) && state.score > 0 ? state.score : 0,
       over: false,
       nextId: maxId + 1,
-      next: validNext ? next.slice() : this.nextSpawn(),
+      next: validNext ? next.slice() : this.nextSpawn(state.tiles, state.score || 0),
       streak: Number.isInteger(state.streak) && state.streak > 0 ? state.streak : 0
     };
   };
@@ -143,39 +243,10 @@
     var groups = this.takeGroups(slid, false).concat(this.tickBombs(slid));
     var tiles = slid.filter(function (t) { return !t.cleared; });
 
-    // What "Next" showed appears: one tile, or a pair of two tiles side by
-    // side (one color glues into a domino). A pair that finds no two free
-    // neighboring cells comes as two separate tiles.
-    var spawned = [];
-    var special = KINDS.indexOf(state.next[0]) !== -1 ? state.next[0] : null;
-    var placed = null;
-    if (special) {
-      var spot = Logic.chooseSpecialCell(this.size, tiles, special, this.rules().group);
-      placed = spot ? [{ x: spot.x, y: spot.y, color: 0, kind: special }] : [];
-    } else if (state.next.length > 1) {
-      placed = Logic.choosePair(this.size, tiles, state.next);
-    }
-    if (!placed) {
-      placed = [];
-      state.next.forEach(function (color) {
-        var cell = Logic.chooseCell(this.size, tiles.concat(placed), color);
-        if (cell) placed.push({ x: cell.x, y: cell.y, color: color });
-      }, this);
-    }
-    var bombTimer = this.specialRules.bombTimer;
-    placed.forEach(function (cell) {
-      var tile = { id: state.nextId++, x: cell.x, y: cell.y, color: cell.color };
-      if (cell.kind) tile.kind = cell.kind;
-      if (cell.kind === "bomb") tile.timer = bombTimer;
-      spawned.push(tile);
-      tiles.push(tile);
-    });
-    if (spawned.length) {
-      // With no other room a new tile may complete a group: it bursts too.
-      groups = groups.concat(this.takeGroups(tiles, true));
-      tiles = tiles.filter(function (t) { return !t.cleared; });
-    }
-    state.next = this.nextSpawn();
+    var spawn = this.spawnNext(tiles);
+    tiles = spawn.tiles;
+    var spawned = spawn.spawned;
+    groups = groups.concat(spawn.groups);
 
     var streak = groups.length ? state.streak + 1 : 0;
     var multiplier = Logic.comboMultiplier(streak, groups.length);
@@ -199,6 +270,49 @@
       points: points,
       multiplier: multiplier
     });
+    this.started = true;
+    this.scheduleTick();
+  };
+
+  // What "Next" showed appears: one tile, a pair of two tiles side by side
+  // (one color glues into a domino), or a special tile. A pair that finds no
+  // two free neighboring cells comes as two separate tiles. With no other
+  // room a new tile may complete a group: that group bursts too.
+  // Returns { tiles, spawned, groups } and draws the following Next.
+  GameManager.prototype.spawnNext = function (tiles) {
+    var state = this.state;
+    var spawned = [];
+    var special = KINDS.indexOf(state.next[0]) !== -1 ? state.next[0] : null;
+    var placed = null;
+    if (special) {
+      var spot = Logic.chooseSpecialCell(this.size, tiles, special, this.rules().group);
+      placed = spot ? [{ x: spot.x, y: spot.y, color: 0, kind: special }] : [];
+    } else if (state.next.length > 1) {
+      placed = Logic.choosePair(this.size, tiles, state.next);
+    }
+    if (!placed) {
+      placed = [];
+      state.next.forEach(function (color) {
+        var cell = Logic.chooseCell(this.size, tiles.concat(placed), color);
+        if (cell) placed.push({ x: cell.x, y: cell.y, color: color });
+      }, this);
+    }
+    var bombTimer = this.specialRules.bombTimer;
+    tiles = tiles.slice();
+    placed.forEach(function (cell) {
+      var tile = { id: state.nextId++, x: cell.x, y: cell.y, color: cell.color };
+      if (cell.kind) tile.kind = cell.kind;
+      if (cell.kind === "bomb") tile.timer = bombTimer;
+      spawned.push(tile);
+      tiles.push(tile);
+    });
+    var groups = [];
+    if (spawned.length) {
+      groups = this.takeGroups(tiles, true);
+      tiles = tiles.filter(function (t) { return !t.cleared; });
+    }
+    state.next = this.nextSpawn(tiles);
+    return { tiles: tiles, spawned: spawned, groups: groups };
   };
 
   // Find groups that burst, mark their tiles as cleared and describe them.
@@ -267,6 +381,7 @@
     this.state.streak = previous.streak;
     this.state.over = false;
     this.render({ type: "undo" });
+    this.scheduleTick();
   };
 
   GameManager.prototype.inProgress = function () {
@@ -282,12 +397,14 @@
     }
     this.confirming = true;
     this.actuator.showConfirm(this.state.score);
+    this.scheduleTick();
   };
 
   GameManager.prototype.cancel = function () {
     if (!this.confirming) return;
     this.confirming = false;
     this.actuator.hideConfirm();
+    this.scheduleTick();
   };
 
   GameManager.prototype.restart = function () {
@@ -296,7 +413,9 @@
     this.storage.clearGameState(this.size);
     this.state = this.freshState();
     this.bestAtStart = this.storage.getBestScore(this.size);
+    this.started = false;
     this.render({ type: "new" });
+    this.scheduleTick();
   };
 
   GameManager.prototype.setSize = function (size) {
@@ -325,6 +444,8 @@
     info.sizes = this.sizes;
     info.group = this.rules().group;
     info.colors = this.rules().weights.filter(function (w) { return w > 0; }).length;
+    info.newColor = info.colors > this.rules(Math.max(0, state.score - (info.points || 0))).weights.length ?
+      info.colors : 0;
     info.tiles = state.tiles;
     info.next = state.next.slice();
     info.score = state.score;

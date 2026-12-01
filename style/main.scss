@@ -223,6 +223,35 @@ body {
   &.is-domino .tile-inner { width: 42px; height: 20px; margin-top: 3px; }
 }
 
+// Countdown to the next tile that comes on its own (Timer setting)
+.next-timer {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .14);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: $light;
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  &.is-running::after { animation: countdown var(--t, 5s) linear forwards; }
+  &.is-fast::after { background: #ff5a4a; }
+}
+
+@keyframes countdown {
+  to { transform: scaleX(1); }
+}
+
 .best-box.is-record {
   box-shadow: 0 0 0 2px rgba($yellow, .8);
 
@@ -429,7 +458,6 @@ body {
 // tiles' light gradient is stretched over the whole piece. Glued tiles scale
 // around the pair's center, so the pair squashes and wobbles as one.
 
-$pair-height: calc(100% * (2 + var(--g)));
 $pair-reach: calc(-50% * (1 + var(--g)));                       // joint to far edge
 $pair-radius-long: calc(var(--tile-r) * 1% / (2 + var(--g)));   // tile radius along the pair
 $pair-radius: calc(var(--tile-r) * 1%);
@@ -443,16 +471,16 @@ $pair-radius: calc(var(--tile-r) * 1%);
   position: absolute;
   background-color: var(--c);
   transition: filter .6s;
+}
 
-  .is-h > & {
-    inset: -.5px $pair-reach; // half a pixel taller hides edge antialiasing at the joint
-    border-radius: #{$pair-radius-long} / #{$pair-radius};
-  }
+.is-h > .bridge-inner {
+  inset: -.5px $pair-reach; // half a pixel taller hides edge antialiasing at the joint
+  border-radius: #{$pair-radius-long} / #{$pair-radius};
+}
 
-  .is-v > & {
-    inset: $pair-reach -.5px;
-    border-radius: #{$pair-radius} / #{$pair-radius-long};
-  }
+.is-v > .bridge-inner {
+  inset: $pair-reach -.5px;
+  border-radius: #{$pair-radius} / #{$pair-radius-long};
 }
 
 .is-glued-top,
@@ -463,26 +491,37 @@ $pair-radius: calc(var(--tile-r) * 1%);
   > .tile-inner { box-shadow: none !important; }
 }
 
-// Pieces of three or more: flat color, no seams
-.is-glued-many > .tile-inner,
-.bridge.is-chain > .bridge-inner {
-  background-image: none !important;
+// One light gradient over the whole piece: it spans the piece's rows
+// (--pr), and each tile or joint shows its own slice (--row is its first
+// row in the piece).
+$piece-height: calc(var(--pr, 1) + (var(--pr, 1) - 1) * var(--g)); // in tile heights
+
+.is-glued-top,
+.is-glued-bottom,
+.is-glued-left,
+.is-glued-right,
+.is-glued-many {
+  > .tile-inner {
+    background-size: 100% calc(100% * #{$piece-height});
+    background-position: 0 calc(var(--row, 0) / max(var(--pr, 1) - 1, 1) * 100%);
+  }
+}
+
+.bridge.is-h > .bridge-inner {
+  background-size: 100% calc(100% * #{$piece-height});
+  background-position: 0 calc(var(--row, 0) / max(var(--pr, 1) - 1, 1) * 100%);
+}
+
+.bridge.is-v > .bridge-inner {
+  background-size: 100% calc(100% * #{$piece-height} / (2 + var(--g)));
+  background-position: 0 calc(var(--row, 0) / max(var(--pr, 1) - 2, 1) * 100%);
 }
 
 .is-glued-right > .tile-inner { transform-origin: calc(100% + 50% * var(--g)) 50%; }
 .is-glued-left > .tile-inner { transform-origin: calc(-50% * var(--g)) 50%; }
 
-.is-glued-bottom > .tile-inner {
-  transform-origin: 50% calc(100% + 50% * var(--g));
-  background-size: 100% $pair-height;
-  background-position: 0 0;
-}
-
-.is-glued-top > .tile-inner {
-  transform-origin: 50% calc(-50% * var(--g));
-  background-size: 100% $pair-height;
-  background-position: 0 100%;
-}
+.is-glued-bottom > .tile-inner { transform-origin: 50% calc(100% + 50% * var(--g)); }
+.is-glued-top > .tile-inner { transform-origin: 50% calc(-50% * var(--g)); }
 
 .is-waiting > .tile-inner,
 .is-waiting > .bridge-inner {
@@ -671,6 +710,27 @@ $pair-radius: calc(var(--tile-r) * 1%);
 .combo {
   color: $yellow;
   letter-spacing: .01em;
+}
+
+.new-color {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  padding: .45em .8em;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .78);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+
+  .swatch {
+    width: 1.1em;
+    height: 1.1em;
+    border-radius: 3px;
+    background: var(--c);
+  }
 }
 
 // ---- Dialogs (game over, new game) ----
@@ -909,16 +969,12 @@ kbd {
   .actions .button { flex: 1; }
 }
 
+// With the system "reduce motion" setting the game keeps its moves (tiles
+// still slide, in the Smooth style by default) but drops background effects.
 @media (prefers-reduced-motion: reduce) {
-  .tile,
-  .bridge { transition: none; }
-
   .backdrop::before,
   .backdrop i,
   .game-over-best,
-  .tile-inner,
-  .tile-inner::before { animation: none !important; }
-
-  .board-cells.is-fresh .cell { animation: none; }
-  .score-bubble { display: none; }
+  .tile.is-rainbow > .tile-inner,
+  .tile-inner.is-rainbow { animation: none !important; }
 }

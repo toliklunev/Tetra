@@ -8,5 +8,7 @@
 		"7": { "colors": 7, "group": 4, "pairs": 0.1 },
 		"8": { "colors": 9, "group": 4, "pairs": 0.1 }
 	},
-	"specials": { "rainbow": 0.03, "bomb": 0.02, "bombTimer": 6 }
+	"specials": { "rainbow": 0.03, "bomb": 0.02, "bombTimer": 6 },
+	"timer": { "start": 5, "min": 0.9, "halfEvery": 300 },
+	"colorsGrow": { "from": -2, "every": 200, "upTo": 2 }
 }

@@ -19,14 +19,25 @@
     },
     // Chances of a rainbow tile or a bomb instead of an ordinary tile, and
     // how many moves a bomb waits before it blows up.
-    specials: { rainbow: 0.03, bomb: 0.02, bombTimer: 6 }
+    specials: { rainbow: 0.03, bomb: 0.02, bombTimer: 6 },
+    // With the Timer setting on, new tiles also come on their own: every
+    // `start` seconds at first, twice as often every `halfEvery` points,
+    // but not more often than every `min` seconds.
+    timer: { start: 5, min: 0.9, halfEvery: 300 },
+    // With the More colors setting, a game starts with `from` colors fewer
+    // than the board's usual count and gets one more every `every` points,
+    // up to `upTo` more than usual.
+    colorsGrow: { from: -2, every: 200, upTo: 2 }
   };
 
   // Settings in the game (saved in the browser): on/off switches and choices.
-  var SWITCHES = { sound: true, symbols: false, specials: true };
+  var SWITCHES = { sound: true, symbols: false, specials: true, timer: true, colors: true };
+  // The first value is the default. With the system "reduce motion" setting
+  // the default motion is Smooth (no wobble, no shake).
+  var calm = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var CHOICES = {
     theme: ["soft", "flat", "round", "neon"],
-    motion: ["jelly", "smooth", "bounce"],
+    motion: calm ? ["smooth", "jelly", "bounce"] : ["jelly", "smooth", "bounce"],
     pairs: ["same", "two", "mixed"]
   };
 
@@ -51,8 +62,18 @@
     boards = boards || DEFAULTS.boards;
 
     var specials = config.specials && typeof config.specials === "object" ? config.specials : {};
+    var timer = config.timer && typeof config.timer === "object" ? config.timer : {};
+    var seconds = function (v, fallback) { return typeof v === "number" && v > 0 ? v : fallback; };
     var chance = function (v, fallback) { return typeof v === "number" && v >= 0 && v <= 1 ? v : fallback; };
+    var grow = config.colorsGrow && typeof config.colorsGrow === "object" ? config.colorsGrow : {};
+    var whole = function (v, fallback) { return Number.isInteger(v) ? v : fallback; };
     var result = {
+      weights: weights,
+      colorsGrow: {
+        from: whole(grow.from, DEFAULTS.colorsGrow.from),
+        every: whole(grow.every, DEFAULTS.colorsGrow.every) > 0 ? whole(grow.every, DEFAULTS.colorsGrow.every) : DEFAULTS.colorsGrow.every,
+        upTo: whole(grow.upTo, DEFAULTS.colorsGrow.upTo)
+      },
       size: DEFAULTS.size,
       sizes: [],
       boards: {},
@@ -61,6 +82,11 @@
         bomb: chance(specials.bomb, DEFAULTS.specials.bomb),
         bombTimer: Number.isInteger(specials.bombTimer) && specials.bombTimer >= 1 ?
           specials.bombTimer : DEFAULTS.specials.bombTimer
+      },
+      timer: {
+        start: seconds(timer.start, DEFAULTS.timer.start) * 1000,
+        min: seconds(timer.min, DEFAULTS.timer.min) * 1000,
+        halfEvery: seconds(timer.halfEvery, DEFAULTS.timer.halfEvery)
       }
     };
     Object.keys(boards).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
@@ -72,7 +98,7 @@
       var used = weights.slice(0, colors);
       if (!used.some(function (x) { return x > 0; })) return;
       result.sizes.push(n);
-      result.boards[n] = { weights: used, group: group, pairs: pairs };
+      result.boards[n] = { colors: used.length, group: group, pairs: pairs };
     });
 
     if (!result.sizes.length) return sanitize(DEFAULTS);
@@ -106,6 +132,8 @@
       if (game) {
         game.setPairKind(settings.pairs);
         game.setSpecials(settings.specials);
+        game.setTimerOn(settings.timer);
+        game.setColorsGrow(settings.colors);
       }
       Object.keys(SWITCHES).forEach(function (name) {
         var button = document.querySelector("[data-action=toggle][data-setting=" + name + "]");
@@ -186,8 +214,14 @@
     var rules = sanitize(config);
     rules.pairKind = settings.settings.pairs;
     rules.specialsOn = settings.settings.specials;
-    root.tetraGame = new root.GameManager(rules, storage, actuator, input);
-    settings.attach(root.tetraGame);
+    rules.timerOn = settings.settings.timer;
+    rules.colorsGrowOn = settings.settings.colors;
+    var game = root.tetraGame = new root.GameManager(rules, storage, actuator, input);
+    settings.attach(game);
+
+    // The timer waits while the page is hidden.
+    document.addEventListener("visibilitychange", function () { game.pauseTimer(document.hidden); });
+    game.pauseTimer(document.hidden);
   }
 
   var loaded = typeof fetch === "function" && location.protocol !== "file:" ?

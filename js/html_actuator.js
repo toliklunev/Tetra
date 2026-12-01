@@ -65,6 +65,7 @@
     this.bestBox = document.querySelector(".best-box");
     this.bestValue = document.querySelector(".best-box .value");
     this.nextBox = document.querySelector(".next-tiles");
+    this.timerBar = document.querySelector(".next-timer");
     this.undoButton = document.querySelector(".controls [data-action=undo]");
     this.sizePicker = document.querySelector(".size-picker");
     this.rule = document.querySelector(".rule");
@@ -79,12 +80,8 @@
     this.lastSizes = null;
     this.setMotion("jelly");
 
-    var motion = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)");
-    this.reduced = !!(motion && motion.matches);
-    var self = this;
-    if (motion && motion.addEventListener) {
-      motion.addEventListener("change", function (e) { self.reduced = e.matches; });
-    }
+    // The system "reduce motion" setting picks the Smooth style by default
+    // (see application.js); the animations themselves follow the chosen style.
   }
 
   HTMLActuator.prototype.setMotion = function (name) {
@@ -97,7 +94,7 @@
   // ---- timing helpers -----------------------------------------------------
 
   HTMLActuator.prototype.later = function (ms, fn) {
-    if (this.reduced || ms <= 0) {
+    if (ms <= 0) {
       fn();
       return;
     }
@@ -123,7 +120,7 @@
   };
 
   HTMLActuator.prototype.animate = function (el, keyframes, options) {
-    if (this.reduced || !el || !el.animate) return null;
+    if (!el || !el.animate) return null;
     return el.animate(keyframes, options);
   };
 
@@ -312,6 +309,24 @@
     root.forEach(function (v, id) { var r = find(id); pieceSize.set(r, (pieceSize.get(r) || 0) + 1); });
     var sizeOf = function (id) { return root.has(id) ? pieceSize.get(find(id)) : 0; };
 
+    // Rows each piece spans, so its light gradient runs over the whole
+    // piece: every tile and joint shows its own slice of it.
+    var rowOf = new Map();
+    var top = new Map();
+    var bottom = new Map();
+    pairs.forEach(function (p) {
+      p.forEach(function (t) {
+        rowOf.set(t.id, t.y);
+        var r = find(t.id);
+        top.set(r, Math.min(top.has(r) ? top.get(r) : t.y, t.y));
+        bottom.set(r, Math.max(bottom.has(r) ? bottom.get(r) : t.y, t.y));
+      });
+    });
+    var span = function (id) {
+      var r = find(id);
+      return { rows: bottom.get(r) - top.get(r) + 1, row: rowOf.get(id) - top.get(r) };
+    };
+
     pairs.forEach(function (p) {
       var vertical = p[0].x === p[1].x;
       var first = vertical ? (p[0].y < p[1].y ? p[0] : p[1]) : (p[0].x < p[1].x ? p[0] : p[1]);
@@ -323,17 +338,32 @@
     // Pieces of three or more are drawn flat (one color, no light gradient),
     // so their tiles and joints show no seams.
     this.bridges.forEach(function (el, key) {
-      var a = Number(key.split("-")[0]);
-      el.classList.toggle("is-chain", sizeOf(a) > 2);
+      var ids = key.split("-").map(Number);
+      if (!root.has(ids[0])) return;
+      var a = span(ids[0]), b = span(ids[1]);
+      el.style.setProperty("--pr", a.rows);
+      el.style.setProperty("--row", Math.min(a.row, b.row));
     });
 
     this.tiles.forEach(function (el, id) {
       var size = sizeOf(id);
       var want = size === 2 ? side.get(id) : size > 2 ? "is-glued-many" : undefined;
       var has = GLUE.filter(function (c) { return el.classList.contains(c); })[0];
-      if (want === has) return;
-      if (has) el.classList.remove(has);
-      if (want) self.later(delay, function () { el.classList.add(want); });
+      var where = size ? span(id) : null;
+      var same = want === has && (!where || (el.style.getPropertyValue("--pr") === String(where.rows) &&
+        el.style.getPropertyValue("--row") === String(where.row)));
+      if (same) return;
+      if (has && has !== want) el.classList.remove(has);
+      if (!want) {
+        el.style.removeProperty("--pr");
+        el.style.removeProperty("--row");
+        return;
+      }
+      self.later(delay, function () {
+        el.style.setProperty("--pr", where.rows);
+        el.style.setProperty("--row", where.row);
+        el.classList.add(want);
+      });
     });
   };
 
@@ -509,7 +539,6 @@
       if (anim) anim.onfinish = done; else done();
     });
 
-    if (this.reduced) return;
 
     var cx = 0, cy = 0, cell = 0;
     group.tiles.forEach(function (t) {
@@ -642,6 +671,25 @@
     this.hideDialog(this.confirm);
   };
 
+  // ---- timer ------------------------------------------------------------------
+
+  // The bar under Next fills up until the next tile comes on its own
+  // (0: no timer running).
+  HTMLActuator.prototype.showTimer = function (ms) {
+    var bar = this.timerBar;
+    if (!bar) return;
+    bar.classList.remove("is-running");
+    if (!ms) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    bar.style.setProperty("--t", ms + "ms");
+    bar.classList.toggle("is-fast", ms < 1600);
+    void bar.offsetWidth; // restart the fill
+    bar.classList.add("is-running");
+  };
+
   // ---- score ----------------------------------------------------------------
 
   HTMLActuator.prototype.setScore = function (score, delay, animated) {
@@ -650,7 +698,7 @@
     this.shownScore = score;
     cancelAnimationFrame(this.countFrame);
 
-    if (!animated || this.reduced || score <= from) {
+    if (!animated || score <= from) {
       this.scoreValue.textContent = score;
       return;
     }
@@ -693,15 +741,19 @@
     if (fullRedraw) {
       this.redrawAll(info);
       if (type === "new") this.sound.play("new");
-    } else if (type === "move") {
+    } else if (type === "move" || type === "tick") {
       timing = this.renderMove(info);
     } else if (type === "undo") {
       this.renderUndo(info);
       this.sound.play("undo");
     }
 
-    this.setScore(info.score, timing.clear, type === "move");
-    this.setNext(info.next, type === "move" ? timing.spawn : 0);
+    var played = type === "move" || type === "tick";
+    if (played && info.newColor) {
+      this.later(timing.spawn, function () { self.announceColor(info.newColor); });
+    }
+    this.setScore(info.score, timing.clear, played);
+    this.setNext(info.next, played ? timing.spawn : 0);
     this.bestValue.textContent = info.best;
     this.bestBox.classList.toggle("is-record", info.newBest);
     this.undoButton.disabled = !info.canUndo;
@@ -711,12 +763,12 @@
     this.board.classList.remove("is-over");
     this.hideDialog(this.overlay);
     if (info.over) {
-      this.later(type === "move" ? OVER_DELAY + timing.spawn : 0, function () {
+      this.later(played ? OVER_DELAY + timing.spawn : 0, function () {
         self.overlayScore.textContent = info.score;
         self.overlayBest.hidden = !info.newBest;
         self.board.classList.add("is-over");
-        self.showDialog(self.overlay, type === "move");
-        if (type === "move") {
+        self.showDialog(self.overlay, played);
+        if (played) {
           self.sound.play(info.newBest ? "record" : "over");
           self.sound.vibrate([30, 60, 40]);
         }
@@ -805,8 +857,14 @@
       g.tiles.forEach(function (t) { clearing.add(t.id); });
     });
 
-    this.sound.play("move");
-    this.later(this.m.slide * 0.8, function () { self.sound.play("land"); });
+    var tick = info.type === "tick";
+    if (tick) {
+      this.sound.play("drop");
+    } else {
+      this.sound.play("move");
+      // The tock of tiles stopping; a move that bursts something has its own sound.
+      if (!info.groups.length) this.later(this.m.slide * 0.8, function () { self.sound.play("land"); });
+    }
 
     // Slide every tile (including the ones about to burst)
     var moved = new Map(); // tile id -> cells travelled
@@ -859,7 +917,7 @@
     // New tiles (one, sometimes two). One that lands where a group just
     // burst waits for the burst.
     var spawned = info.spawned;
-    var spawnAt = groups.length ? burstAt + 40 : this.m.slide;
+    var spawnAt = tick ? 0 : groups.length ? burstAt + 40 : this.m.slide;
     if (spawned.some(function (s) {
       return info.slid.some(function (t) { return clearing.has(t.id) && t.x === s.x && t.y === s.y; });
     })) {
@@ -906,8 +964,26 @@
     return { clear: firstBurst, spawn: late.length ? lateAt : spawnEnd };
   };
 
+  // A color joined the game (More colors setting).
+  HTMLActuator.prototype.announceColor = function (color) {
+    var side = this.board.getBoundingClientRect().width;
+    var label = document.createElement("div");
+    label.className = "new-color c-" + color;
+    label.innerHTML = '<span class="swatch"></span>New color';
+    label.style.left = "50%";
+    label.style.top = "50%";
+    label.style.fontSize = Math.max(18, side * 0.06) + "px";
+    this.fxLayer.appendChild(label);
+    label.animate([
+      { transform: "translate(-50%, -30%)", opacity: 0 },
+      { transform: "translate(-50%, -50%)", opacity: 1, offset: 0.15 },
+      { transform: "translate(-50%, -50%)", opacity: 1, offset: 0.8 },
+      { transform: "translate(-50%, -70%)", opacity: 0 }
+    ], { duration: 1600, easing: "ease-out" }).onfinish = function () { label.remove(); };
+    this.sound.play("toggle");
+  };
+
   HTMLActuator.prototype.combo = function (multiplier) {
-    if (this.reduced) return;
     var side = this.board.getBoundingClientRect().width;
     this.floatText("Combo ×" + multiplier, "combo", 0.5, 0.45, Math.max(20, side * 0.075), 120);
   };

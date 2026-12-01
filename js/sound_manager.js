@@ -112,6 +112,10 @@
         this.tone(280, 0, 0.06, { type: "triangle", to: 190, gain: 0.1 });
         this.noise(0, 0.02, { filter: "highpass", freq: 3000, gain: 0.02 });
         break;
+      case "drop":
+        // A tile that came on its own, with the timer
+        this.tone(520, 0, 0.09, { type: "sine", to: 390, gain: 0.06 });
+        break;
       case "stick":
         // A small plip when two tiles stick together
         this.tone(700, 0, 0.07, { type: "sine", to: 1050, gain: 0.08 });
@@ -125,7 +129,6 @@
       case "burst": {
         // Higher and fuller for bigger groups and combos.
         var step = Math.min(SCALE.length - 5, Math.max(0, (options.size || 3) - 3) + ((options.combo || 1) - 1) * 2);
-        this.noise(0, 0.12, { filter: "highpass", freq: 2500, gain: 0.05 });
         this.tone(SCALE[step], 0, 0.22, { gain: 0.08 });
         this.tone(SCALE[step + 2], 0.05, 0.24, { gain: 0.07 });
         this.tone(SCALE[step + 4], 0.1, 0.3, { gain: 0.06 });
