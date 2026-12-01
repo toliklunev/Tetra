@@ -169,8 +169,23 @@ body {
   font-size: clamp(48px, 15vw, 80px);
   font-weight: 700;
   line-height: 1;
+  background: linear-gradient(100deg, #fff 0%, #fff 36%, #47dfff 42%, #a47cff 50%, #ff4f7b 58%, #fff 64%, #fff 100%);
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 9s ease-in-out infinite;
 }
 
+@keyframes shimmer {
+  0%, 15% {
+    background-position: 100% 0;
+  }
+  60%, 100% {
+    background-position: 0% 0;
+  }
+}
 .scores {
   display: flex;
   gap: 6px;
@@ -1092,6 +1107,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .backdrop::before,
   .backdrop i,
+  .title,
   .game-over-best,
   .tile.is-rainbow > .tile-inner,
   .tile-inner.is-rainbow {
