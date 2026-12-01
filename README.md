@@ -16,9 +16,9 @@ A color-matching puzzle. Slide the tiles, gather groups of one color to make the
 - A big enough group of one color bursts: three tiles on boards up to 6×6, four tiles on 7×7 and 8×8. The line under the board shows the rule for the current board.
 - A group of *n* tiles scores *n* × (*n* − 2) points: 3 for three tiles, 8 for four, 15 for five.
 - **Combo.** Bursts on several moves in a row multiply the points: ×2 on the second move in a row, ×3 on the third, and so on. Every extra group burst by the same move adds one more to the multiplier.
-- After every move a new tile appears in a random free cell. **Next** shows what comes in advance. About one move in ten brings a pair of tiles instead: by default two glued tiles of one color; the **Pairs** setting switches to two different colors side by side, or a mix of both.
-- Now and then a special tile comes instead: a **rainbow** tile, which counts as any color in a group, or a **bomb**, which blows up the 3×3 square around it when its counter runs out (it counts down on every move; a blast scores a point per tile). **Rainbows** switches rainbow tiles on and off. **Bombs** picks how bombs come: *Random* (now and then instead of a tile), *For squares* (only as a reward: burst a group that holds a 2×2 square, and a bomb drops in where the square was) or *Off*. With Random, only one bomb is on the board at a time; For squares gives a bomb for every square.
-- With **Timer** on (the default), new tiles also come on their own if you take your time: every 5 seconds at first, twice as often every 300 points, but not more often than every 0.9 seconds. The bar under Next counts down. The timer starts with your first move and waits while the page is hidden or the New game question is open.
+- After every move a new tile appears in a random free cell. **Next** shows what comes in advance. About one move in ten brings a pair of tiles instead: two glued tiles of one color or two different colors side by side (the **Pairs** setting: *Mixed* by default, *One color* or *Two colors*).
+- Now and then a special tile comes instead: a **rainbow** tile, which counts as any color in a group, or a **bomb**, which blows up the 3×3 square around it when its counter runs out (it counts down on every move; a blast scores a point per tile). **Rainbows** switches rainbow tiles on and off. **Bombs** picks how bombs come: *For squares* (the default; only as a reward: burst a group that holds a 2×2 square, and a bomb drops in where the square was), *Random* (now and then instead of a tile) or *Off*. With Random, only one bomb is on the board at a time; For squares gives a bomb for every square.
+- With **Timer** on (off by default), new tiles also come on their own if you take your time: every 5 seconds at first, twice as often every 300 points, but not more often than every 0.9 seconds. The bar under Next counts down. The timer starts with your first move and waits while the page is hidden or the New game question is open.
 - With **More colors** on (the default), a game starts with two colors fewer than the board's usual count and gets one more every 200 points, up to two more than usual.
 - A new tile never lands next to its own color while there is another free cell. If it has to and completes a group, the group bursts right away.
 - The game ends when no tile can move.
@@ -51,7 +51,7 @@ Bigger boards have more colors or need bigger groups (the Colors column is the u
 | New tiles on a timer | | **Timer** under the board |
 | Colors that grow with the score | | **More colors** under the board |
 
-The switches under the board are in two groups, **Game** and **Look & sound**. You can also pick the look and the feel: **Theme** (Soft, Flat, Round, Neon), **Motion** (Jelly: tiles squash and wobble when they stop; Smooth: no wobble; Bounce: tiles spring back off what stops them, and big bursts shake the board) and **Pairs** (what kind of pairs come). If the system asks to reduce motion, the game starts in Smooth; tiles still slide.
+The switches under the board are in two groups, **Game** and **Look & sound**. You can also pick the look and the feel: **Theme** (Neon by default, Soft, Flat, Round), **Motion** (Bounce by default; Jelly: tiles squash and wobble when they stop; Smooth: no wobble; Bounce: tiles spring back off what stops them, and big bursts shake the board) and **Pairs** (what kind of pairs come). If the system asks to reduce motion, the game starts in Smooth; tiles still slide.
 
 During a game **New game** asks for confirmation; `Esc` or **Keep playing** closes the question.
 
@@ -80,7 +80,7 @@ Settings live in `inicialization.json`:
 ```json
 {
 	"size": 5,
-	"colorsVariability": [5, 3, 2, 1.5, 1, 1, 1, 1, 1, 1],
+	"colorsVariability": [3, 2.5, 2, 1.5, 1.2, 1, 1, 1, 1, 1],
 	"boards": {
 		"5": { "colors": 6, "group": 3, "pairs": 0.1 },
 		"7": { "colors": 7, "group": 4, "pairs": 0.1 }
@@ -91,7 +91,7 @@ Settings live in `inicialization.json`:
 }
 ```
 
-- `colorsVariability`: weights of up to 10 colors, in the order of the tile colors. A weight is the color's relative frequency: with the default, the first color comes five times as often as the sixth.
+- `colorsVariability`: weights of up to 10 colors, in the order of the tile colors. A weight is the color's relative frequency: with the default, the first color comes three times as often as the sixth.
 - `boards`: the board sizes offered in the size switch (from 3 to 10) and their rules:
   - `colors`: how many colors the board uses, taken from the start of `colorsVariability`;
   - `group`: the smallest group that bursts;
