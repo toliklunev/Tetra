@@ -589,7 +589,7 @@
       flash.className = "blast";
       flash.style.left = b.x * 100 + "%";
       flash.style.top = b.y * 100 + "%";
-      flash.style.width = flash.style.height = b.cell * 300 + "%";
+      flash.style.width = flash.style.height = b.cell * (group.mega ? 520 : 300) + "%";
       this.fxLayer.appendChild(flash);
       flash.animate([
         { transform: "translate(-50%, -50%) scale(.3)", opacity: 0.95 },
@@ -1014,12 +1014,14 @@
 
     this.updateTimers(info.slid, this.m.slide);
 
-    // Squares mode: each earned bomb drops in where its square burst.
+    // Shapes mode: each earned bomb drops in where its shape burst. The label
+    // sits over the middle of a square, over the bomb itself otherwise.
     (info.bombsEarned || []).forEach(function (earned) {
       var dropAt = (earned.late ? lateAt : burstAt) + 120;
       self.addSpawn(earned.tile, dropAt);
       self.later(dropAt, function () {
-        var a = self.center(earned.corner.x, earned.corner.y), b = self.center(earned.corner.x + 1, earned.corner.y + 1);
+        var a = self.center(earned.corner.x, earned.corner.y);
+        var b = earned.shape === "square" ? self.center(earned.corner.x + 1, earned.corner.y + 1) : a;
         var side = self.board.getBoundingClientRect().width;
         self.floatText("Bomb!", "bomb-earned", (a.x + b.x) / 2, (a.y + b.y) / 2 - a.cell * 0.6, Math.max(18, side * 0.06), 0);
       });
@@ -1029,13 +1031,27 @@
     if (firstBurst) {
       this.later(firstBurst, function () {
         var boom = info.groups.some(function (g) { return g.bomb; });
-        if (boom) self.sound.play("boom");
-        if (boom && !(info.multiplier > 1 || cleared >= 4 || info.groups.length > 1)) self.shake(1);
+        var megas = info.groups.filter(function (g) { return g.mega; });
+        var mega = megas.length > 0;
+        if (boom) self.sound.play(mega ? "mega" : "boom");
+        if (mega) {
+          // Between the blasting bombs, a row and a half off them (toward the
+          // middle of the board), clear of their "+N".
+          var at = { x: 0, y: 0 }, cell = self.center(0, 0).cell;
+          megas.forEach(function (g) { var c = self.center(g.bomb.x, g.bomb.y); at.x += c.x / megas.length; at.y += c.y / megas.length; });
+          var y = at.y < 0.5 ? at.y + cell * 1.6 : at.y - cell * 1.6;
+          var side = self.board.getBoundingClientRect().width;
+          self.floatText("MEGA!", "bomb-earned mega", Math.min(0.8, Math.max(0.2, at.x)), y, Math.max(26, side * 0.1), 80);
+        }
         if (!boom || info.groups.length > 1) self.sound.play("burst", { size: cleared, combo: info.multiplier });
         self.sound.vibrate(Math.min(60, 15 + (info.multiplier - 1) * 12));
         if (info.multiplier > 1) self.combo(info.multiplier);
-        if (info.multiplier > 1 || cleared >= 4 || info.groups.length > 1) {
+        if (mega) {
+          self.shake(1.6);
+        } else if (info.multiplier > 1 || cleared >= 4 || info.groups.length > 1) {
           self.shake(0.6 + Math.max(0, cleared - 3) * 0.2 + (info.multiplier - 1) * 0.25);
+        } else if (boom) {
+          self.shake(1);
         }
       });
     }

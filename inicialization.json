@@ -1,14 +1,13 @@
 {
 	"size": 5,
-	"colorsVariability": [3, 2.5, 2, 1.5, 1.2, 1, 1, 1, 1, 1],
+	"colorsVariability": [3, 2.5, 2, 1.5, 1.2, 1, 1, 1, 1, 1, 1, 1],
 	"boards": {
-		"4": { "colors": 6, "group": 3, "pairs": 0.1 },
-		"5": { "colors": 6, "group": 3, "pairs": 0.1 },
-		"6": { "colors": 8, "group": 3, "pairs": 0.1 },
-		"7": { "colors": 7, "group": 4, "pairs": 0.1 },
-		"8": { "colors": 9, "group": 4, "pairs": 0.1 }
+		"5": { "colors": 6, "group": 3, "pairs": 0.1, "maxColors": 7 },
+		"6": { "colors": 8, "group": 3, "pairs": 0.1, "maxColors": 9 },
+		"7": { "colors": 7, "group": 4, "pairs": 0.1, "maxColors": 10 },
+		"8": { "colors": 9, "group": 4, "pairs": 0.1, "maxColors": 12 }
 	},
 	"specials": { "rainbow": 0.03, "bomb": 0.02, "bombTimer": 6 },
 	"timer": { "start": 5, "min": 0.9, "halfEvery": 300 },
-	"colorsGrow": { "from": -2, "every": 200, "upTo": 2 }
+	"colorsGrow": { "from": -2, "first": 200, "step": 100 }
 }

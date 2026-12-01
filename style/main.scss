@@ -11,7 +11,9 @@ $tile-colors: (
   #ff0099, // 7 pink
   #a47cff, // 8 violet (the old scarlet was too close to red)
   #ff8a1f, // 9 orange (the old dusk was invisible on the black board)
-  #3d7cff  // 10 blue
+  #3d7cff, // 10 blue
+  #17b3a0, // 11 deep teal (only on the largest boards)
+  #a3aabd  // 12 silver
 );
 
 // Symbols for the "Symbols" setting, one per color (same order).
@@ -25,7 +27,9 @@ $tile-symbols: (
   "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M6 3.5 12 9.5l6-6 2.5 2.5-6 6 6 6-2.5 2.5-6-6-6 6-2.5-2.5 6-6-6-6z%27/%3E%3C/svg%3E", // cross
   "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill-rule=%27evenodd%27 d=%27M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 4.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z%27/%3E%3C/svg%3E", // ring
   "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7.2 3.7h9.6l4.8 8.3-4.8 8.3H7.2L2.4 12z%27/%3E%3C/svg%3E", // hexagon
-  "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 9 2.4C21 15 12 20.5 12 20.5z%27/%3E%3C/svg%3E" // heart
+  "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 9 2.4C21 15 12 20.5 12 20.5z%27/%3E%3C/svg%3E", // heart
+  "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M14.5 2.5a9.5 9.5 0 1 0 7 15.8A8 8 0 0 1 14.5 2.5z%27/%3E%3C/svg%3E", // moon
+  "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M13.5 1.5 4 13.5h6.5L9 22.5l11-13h-6.5z%27/%3E%3C/svg%3E" // bolt
 );
 
 $light: #f9f6f2;
@@ -820,6 +824,12 @@ $piece-height: calc(var(--pr, 1) + (var(--pr, 1) - 1) * var(--g)); // in tile he
   white-space: nowrap;
   color: #ff8a1f;
   text-shadow: 0 2px 0 rgba(0, 0, 0, .5), 0 0 12px rgba(0, 0, 0, .4);
+
+  &.mega {
+    color: #ffcb00;
+    letter-spacing: .04em;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 0 18px rgba(255, 53, 53, .75);
+  }
 }
 
 .new-color {

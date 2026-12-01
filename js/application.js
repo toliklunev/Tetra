@@ -9,13 +9,13 @@
   // instead of a single tile (what kind of pair is a setting in the game).
   var DEFAULTS = {
     size: 5,
-    colorsVariability: [3, 2.5, 2, 1.5, 1.2, 1, 1, 1, 1, 1],
+    colorsVariability: [3, 2.5, 2, 1.5, 1.2, 1, 1, 1, 1, 1, 1, 1],
+    // maxColors: how far More colors can go on that board.
     boards: {
-      4: { colors: 6, group: 3, pairs: 0.1 },
-      5: { colors: 6, group: 3, pairs: 0.1 },
-      6: { colors: 8, group: 3, pairs: 0.1 },
-      7: { colors: 7, group: 4, pairs: 0.1 },
-      8: { colors: 9, group: 4, pairs: 0.1 }
+      5: { colors: 6, group: 3, pairs: 0.1, maxColors: 7 },
+      6: { colors: 8, group: 3, pairs: 0.1, maxColors: 9 },
+      7: { colors: 7, group: 4, pairs: 0.1, maxColors: 10 },
+      8: { colors: 9, group: 4, pairs: 0.1, maxColors: 12 }
     },
     // Chances of a rainbow tile or a bomb instead of an ordinary tile, and
     // how many moves a bomb waits before it blows up.
@@ -25,9 +25,10 @@
     // but not more often than every `min` seconds.
     timer: { start: 5, min: 0.9, halfEvery: 300 },
     // With the More colors setting, a game starts with `from` colors fewer
-    // than the board's usual count and gets one more every `every` points,
-    // up to `upTo` more than usual.
-    colorsGrow: { from: -2, every: 200, upTo: 2 }
+    // than the board's usual count. The first new color joins at `first`
+    // points, and each next one takes `step` points longer than the one
+    // before (200, 500, 900, 1400 ...), up to the board's maxColors.
+    colorsGrow: { from: -2, first: 200, step: 100 }
   };
 
   // Settings in the game (saved in the browser): on/off switches and choices.
@@ -50,7 +51,7 @@
 
     var weights = DEFAULTS.colorsVariability;
     if (Array.isArray(config.colorsVariability)) {
-      var w = config.colorsVariability.slice(0, 10).map(Number);
+      var w = config.colorsVariability.slice(0, 12).map(Number);
       if (w.length && w.every(function (x) { return x >= 0; }) && w.some(function (x) { return x > 0; })) {
         weights = w;
       }
@@ -70,12 +71,16 @@
     var chance = function (v, fallback) { return typeof v === "number" && v >= 0 && v <= 1 ? v : fallback; };
     var grow = config.colorsGrow && typeof config.colorsGrow === "object" ? config.colorsGrow : {};
     var whole = function (v, fallback) { return Number.isInteger(v) ? v : fallback; };
+    var legacy = grow.first === undefined && Number.isInteger(grow.every) && grow.every > 0;
     var result = {
       weights: weights,
       colorsGrow: {
         from: whole(grow.from, DEFAULTS.colorsGrow.from),
-        every: whole(grow.every, DEFAULTS.colorsGrow.every) > 0 ? whole(grow.every, DEFAULTS.colorsGrow.every) : DEFAULTS.colorsGrow.every,
-        upTo: whole(grow.upTo, DEFAULTS.colorsGrow.upTo)
+        // An older config gives only "every": a new color every so many points.
+        first: legacy ? grow.every :
+          (Number.isInteger(grow.first) && grow.first > 0 ? grow.first : DEFAULTS.colorsGrow.first),
+        step: legacy ? 0 :
+          (Number.isInteger(grow.step) && grow.step >= 0 ? grow.step : DEFAULTS.colorsGrow.step)
       },
       size: DEFAULTS.size,
       sizes: [],
@@ -98,10 +103,13 @@
       var colors = Number.isInteger(rule.colors) ? Math.max(1, Math.min(rule.colors, weights.length)) : weights.length;
       var group = Number.isInteger(rule.group) && rule.group >= 2 ? rule.group : 3;
       var pairs = typeof rule.pairs === "number" && rule.pairs > 0 ? Math.min(rule.pairs, 1) : 0;
+      var upTo = Number.isInteger(grow.upTo) ? grow.upTo : 2;
+      var maxColors = Number.isInteger(rule.maxColors) ? rule.maxColors : colors + upTo;
+      maxColors = Math.max(colors, Math.min(maxColors, weights.length));
       var used = weights.slice(0, colors);
       if (!used.some(function (x) { return x > 0; })) return;
       result.sizes.push(n);
-      result.boards[n] = { colors: used.length, group: group, pairs: pairs };
+      result.boards[n] = { colors: used.length, group: group, pairs: pairs, maxColors: maxColors };
     });
 
     if (!result.sizes.length) return sanitize(DEFAULTS);

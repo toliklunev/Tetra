@@ -2,7 +2,7 @@
 
 **English** | [Русский](README.ru.md)
 
-A color-matching puzzle. Slide the tiles, gather groups of one color to make them burst, and don't let the board fill up. Boards from 4×4 to 8×8. Plays in the browser, installs as an app and works offline.
+A color-matching puzzle. Slide the tiles, gather groups of one color to make them burst, and don't let the board fill up. Boards from 5×5 to 8×8. Plays in the browser, installs as an app and works offline.
 
 **[Play](https://toliklunev.github.io/Tetra/)**
 
@@ -17,23 +17,22 @@ A color-matching puzzle. Slide the tiles, gather groups of one color to make the
 - A group of *n* tiles scores *n* × (*n* − 2) points: 3 for three tiles, 8 for four, 15 for five.
 - **Combo.** Bursts on several moves in a row multiply the points: ×2 on the second move in a row, ×3 on the third, and so on. Every extra group burst by the same move adds one more to the multiplier.
 - After every move a new tile appears in a random free cell. **Next** shows what comes in advance. About one move in ten brings a pair of tiles instead: two glued tiles of one color or two different colors side by side (the **Pairs** setting: *Mixed* by default, *One color* or *Two colors*).
-- Now and then a special tile comes instead: a **rainbow** tile, which counts as any color in a group, or a **bomb**, which blows up the 3×3 square around it when its counter runs out (it counts down on every move; a blast scores a point per tile). **Rainbows** switches rainbow tiles on and off. **Bombs** picks how bombs come: *For squares* (the default; only as a reward: burst a group that holds a 2×2 square, and a bomb drops in where the square was), *Random* (now and then instead of a tile) or *Off*. With Random, only one bomb is on the board at a time; For squares gives a bomb for every square.
+- Now and then a special tile comes instead: a **rainbow** tile, which counts as any color in a group, or a **bomb**, which blows up the 3×3 square around it when its counter runs out (it counts down on every move; a blast scores a point per tile). **Rainbows** switches rainbow tiles on and off. **Bombs** picks how bombs come: *For shapes* (the default; only as a reward: burst a group that holds a 2×2 square, a cross of five or a zigzag of six, and a bomb drops in where the shape was), *Random* (now and then instead of a tile) or *Off*. With Random, only one bomb is on the board at a time; For shapes gives a bomb for every shape. Two bombs that end up side by side go off at once in a **mega blast** that clears the 5×5 square around each of them.
 - With **Timer** on (off by default), new tiles also come on their own if you take your time: every 5 seconds at first, twice as often every 300 points, but not more often than every 0.9 seconds. The bar under Next counts down. The timer starts with your first move and waits while the page is hidden or the New game question is open.
-- With **More colors** on (the default), a game starts with two colors fewer than the board's usual count and gets one more every 200 points, up to two more than usual.
+- With **More colors** on (the default), a game starts with two colors fewer than the board's usual count and gets more as the score grows, each new color a little later than the one before (at 200, 500, 900, 1400 … points), up to the board's limit (see the table).
 - A new tile never lands next to its own color while there is another free cell. If it has to and completes a group, the group bursts right away.
 - The game ends when no tile can move.
 
 ### Board sizes
 
-| Board | Colors | Group that bursts | A pair instead of one tile |
-|---|---|---|---|
-| 4×4 | 6 | 3 | 10% of moves |
-| 5×5 | 6 | 3 | 10% of moves |
-| 6×6 | 8 | 3 | 10% of moves |
-| 7×7 | 7 | 4 | 10% of moves |
-| 8×8 | 9 | 4 | 10% of moves |
+| Board | Colors | With More colors: start → limit | Group that bursts | A pair instead of one tile |
+|---|---|---|---|---|
+| 5×5 | 6 | 4 → 7 | 3 | 10% of moves |
+| 6×6 | 8 | 6 → 9 | 3 | 10% of moves |
+| 7×7 | 7 | 5 → 10 | 4 | 10% of moves |
+| 8×8 | 9 | 7 → 12 | 4 | 10% of moves |
 
-Bigger boards have more colors or need bigger groups (the Colors column is the usual count; with More colors on it starts lower and grows). With the same rules everywhere there is so much room on a big board that the game never ends. The numbers were tuned on simulated games, and all of them can be changed in `inicialization.json`.
+Bigger boards have more colors or need bigger groups. With the same rules everywhere there is so much room on a big board that the game never ends. The numbers were tuned on simulated games, and all of them can be changed in `inicialization.json`.
 
 ## Controls
 
@@ -42,12 +41,12 @@ Bigger boards have more colors or need bigger groups (the Colors column is the u
 | Slide tiles | arrow keys, `W` `A` `S` `D` or `H` `J` `K` `L` | swipe on the board, or drag it with the mouse |
 | Undo a move | `Z` or `Backspace` | **Undo** |
 | New game | `R` | **New game** |
-| Board size | `4` … `8` | size switch above the board |
+| Board size | `5` … `8` | size switch above the board |
 | Sound and vibration | `M` | **Sound** under the board |
 | Symbols on tiles | | **Symbols** under the board |
 | Rainbow tiles | | **Rainbows** under the board |
 | Sliding tiles catch on to their color | | **Catch** under the board (off by default) |
-| How bombs come | | **Bombs** under the board: Random, For squares, Off |
+| How bombs come | | **Bombs** under the board: Random, For shapes, Off |
 | New tiles on a timer | | **Timer** under the board |
 | Colors that grow with the score | | **More colors** under the board |
 
@@ -80,25 +79,26 @@ Settings live in `inicialization.json`:
 ```json
 {
 	"size": 5,
-	"colorsVariability": [3, 2.5, 2, 1.5, 1.2, 1, 1, 1, 1, 1],
+	"colorsVariability": [3, 2.5, 2, 1.5, 1.2, 1, 1, 1, 1, 1, 1, 1],
 	"boards": {
-		"5": { "colors": 6, "group": 3, "pairs": 0.1 },
-		"7": { "colors": 7, "group": 4, "pairs": 0.1 }
+		"5": { "colors": 6, "group": 3, "pairs": 0.1, "maxColors": 7 },
+		"7": { "colors": 7, "group": 4, "pairs": 0.1, "maxColors": 10 }
 	},
 	"specials": { "rainbow": 0.03, "bomb": 0.02, "bombTimer": 6 },
 	"timer": { "start": 5, "min": 0.9, "halfEvery": 300 },
-	"colorsGrow": { "from": -2, "every": 200, "upTo": 2 }
+	"colorsGrow": { "from": -2, "first": 200, "step": 100 }
 }
 ```
 
-- `colorsVariability`: weights of up to 10 colors, in the order of the tile colors. A weight is the color's relative frequency: with the default, the first color comes three times as often as the sixth.
+- `colorsVariability`: weights of up to 12 colors, in the order of the tile colors. A weight is the color's relative frequency: with the default, the first color comes three times as often as the sixth.
 - `boards`: the board sizes offered in the size switch (from 3 to 10) and their rules:
   - `colors`: how many colors the board uses, taken from the start of `colorsVariability`;
   - `group`: the smallest group that bursts;
-  - `pairs`: the chance (from 0 to 1) that a pair of tiles comes after a move instead of one tile.
+  - `pairs`: the chance (from 0 to 1) that a pair of tiles comes after a move instead of one tile;
+  - `maxColors`: how many colors More colors can reach on this board.
 - `specials`: the chances of a rainbow tile and of a bomb instead of an ordinary tile (with Rainbows on, and Bombs set to Random), and how many moves a bomb waits before it blows up.
 - `timer`: with Timer on, the first interval in seconds (`start`), the score at which the interval halves (`halfEvery`), and the shortest interval (`min`).
-- `colorsGrow`: with More colors on, how many colors a game starts with relative to the board's count (`from`), the points for each new color (`every`), and how many more than usual it can reach (`upTo`).
+- `colorsGrow`: with More colors on, how many colors a game starts with relative to the board's count (`from`), the points for the first new color (`first`), and how many points longer each next wait is (`step`).
 - `size`: the board a new player starts with.
 
 ## Styles

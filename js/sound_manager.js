@@ -140,6 +140,12 @@
         this.tone(90, 0, 0.4, { type: "sine", to: 40, gain: 0.18 });
         this.vibrate(70);
         break;
+      case "mega":
+        this.noise(0, 0.8, { filter: "lowpass", freq: 420, q: 0.6, gain: 0.3 });
+        this.noise(0.05, 0.35, { filter: "bandpass", freq: 1200, to: 300, q: 0.7, gain: 0.12 });
+        this.tone(70, 0, 0.7, { type: "sine", to: 28, gain: 0.24 });
+        this.vibrate([90, 40, 120]);
+        break;
       case "over":
         this.tone(392, 0, 0.3, { gain: 0.08 });
         this.tone(329.63, 0.16, 0.3, { gain: 0.08 });

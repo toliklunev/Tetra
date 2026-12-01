@@ -5,7 +5,7 @@
 
   var Logic = root.TetraLogic;
   var START_TILES = 2;
-  var MAX_COLOR = 10; // colors that have styles in main.css
+  var MAX_COLOR = 12; // colors that have styles in main.css
   var KINDS = ["rainbow", "bomb"];
 
   // A plain copy of a tile (special tiles keep their kind and bomb timer).
@@ -50,17 +50,26 @@
   // Rules of the current board: color weights, the smallest group that
   // bursts and the chance of a pair of tiles instead of one tile. Bigger
   // boards use more colors or bigger groups.
-  // With the More colors setting, a game starts with fewer colors and gets
-  // one more every `every` points (from `from` to `upTo` around the board's
-  // usual count).
+  // With the More colors setting, a game starts with fewer colors (`from`
+  // around the board's usual count) and new ones join as the score grows,
+  // each a little later than the one before: the first at `first` points,
+  // then `step` points more for every next gap (200, 500, 900, 1400 ...),
+  // up to the board's maxColors.
   GameManager.prototype.colorCount = function (score) {
     var board = this.boards[this.size];
     var base = board.colors || board.weights.length;
     var all = (this.allWeights || board.weights).length;
     var ramp = this.colorRamp;
     if (!this.colorsGrowOn || !ramp) return Math.min(base, all);
-    var count = base + ramp.from + Math.floor(score / ramp.every);
-    return Math.max(3, Math.min(base + ramp.upTo, all, count));
+    var added = 0, reached = 0;
+    var gap = ramp.first || ramp.every || 200;
+    while (score >= reached + gap && added < 20) {
+      reached += gap;
+      added++;
+      gap += ramp.step || 0;
+    }
+    var max = Math.min(all, board.maxColors || base + (ramp.upTo || 0));
+    return Math.max(3, Math.min(max, base + ramp.from + added));
   };
 
   GameManager.prototype.rules = function (score) {
@@ -92,21 +101,25 @@
     this.specialsOn = { rainbow: !!on.rainbow, bomb: ["random", "squares", "off"].indexOf(bomb) !== -1 ? bomb : "random" };
   };
 
-  // Squares mode: every burst group with a 2x2 square earns a bomb, which
-  // lands right where the square was (its top-left cell). Here any number of
-  // bombs can be on the board (only Random mode keeps it to one). Adds the
-  // bombs to `tiles` and returns [{ tile, corner, late }].
+  // Shapes mode ("squares" in the settings, its first shape): every burst
+  // group holding a 2x2 square, a cross of five or a zigzag of six earns a
+  // bomb, which lands right where the shape was (Logic.findShape picks the
+  // cell). Here any number of bombs can be on the board (only Random mode
+  // keeps it to one). Adds the bombs to `tiles` and returns
+  // [{ tile, corner, shape, late }].
   GameManager.prototype.rewardBombs = function (groups, tiles) {
     var rewards = [];
     if (this.specialsOn.bomb !== "squares") return rewards;
     groups.forEach(function (group) {
       if (group.bomb) return;
-      var square = Logic.findSquare(group.tiles);
-      if (!square || tiles.some(function (t) { return t.x === square.x && t.y === square.y; })) return;
-      var bomb = { id: this.state.nextId++, x: square.x, y: square.y, color: 0, kind: "bomb",
+      var shape = Logic.findShape(group.tiles);
+      if (!shape) return;
+      var cell = shape.cell;
+      if (tiles.some(function (t) { return t.x === cell.x && t.y === cell.y; })) return;
+      var bomb = { id: this.state.nextId++, x: cell.x, y: cell.y, color: 0, kind: "bomb",
         timer: this.specialRules.bombTimer };
       tiles.push(bomb);
-      rewards.push({ tile: copy(bomb), corner: square, late: !!group.late });
+      rewards.push({ tile: copy(bomb), corner: cell, shape: shape.kind, late: !!group.late });
     }, this);
     return rewards;
   };
@@ -369,12 +382,21 @@
   };
 
   // Bombs tick on every move. One that runs out blows up the 3x3 square
-  // around it, setting off any other bomb caught in the blast. A blast scores
-  // a point per tile it destroys and counts as a burst for combos.
+  // around it, setting off any other bomb caught in the blast. Two bombs that
+  // end up side by side go off at once in a mega blast: each blows up the
+  // 5x5 square around it. A blast scores a point per tile it destroys and
+  // counts as a burst for combos.
   GameManager.prototype.tickBombs = function (tiles) {
     var bombs = tiles.filter(function (t) { return t.kind === "bomb" && !t.cleared; });
     bombs.forEach(function (b) { b.timer -= 1; });
-    var queue = bombs.filter(function (b) { return b.timer <= 0; });
+    var mega = new Set();
+    bombs.forEach(function (a) {
+      bombs.forEach(function (b) {
+        if (a !== b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1) mega.add(a.id);
+      });
+    });
+    var queue = bombs.filter(function (b) { return mega.has(b.id); })
+      .concat(bombs.filter(function (b) { return !mega.has(b.id) && b.timer <= 0; }));
     var exploded = new Set();
     var blasts = [];
 
@@ -382,7 +404,8 @@
       var bomb = queue.shift();
       if (exploded.has(bomb.id)) continue;
       exploded.add(bomb.id);
-      var hit = Logic.blastArea(tiles, bomb).filter(function (t) { return t === bomb || !t.cleared; });
+      var radius = mega.has(bomb.id) ? 2 : 1;
+      var hit = Logic.blastArea(tiles, bomb, radius).filter(function (t) { return t === bomb || !t.cleared; });
       hit.forEach(function (t) {
         t.cleared = true;
         if (t.kind === "bomb" && !exploded.has(t.id)) queue.push(t);
@@ -392,7 +415,8 @@
         color: 0,
         base: hit.length - 1,
         late: false,
-        bomb: { x: bomb.x, y: bomb.y }
+        bomb: { x: bomb.x, y: bomb.y },
+        mega: radius > 1
       });
     }
     return blasts;

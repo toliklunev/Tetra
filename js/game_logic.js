@@ -260,20 +260,61 @@
 
   // The top-left corner of a 2x2 square inside a group, or null.
   function findSquare(group) {
+    var shape = findShape(group);
+    return shape && shape.kind === "square" ? shape.cell : null;
+  }
+
+  // A shape inside a group that earns a bomb, and the cell the bomb lands
+  // on: a cross of five (its center), a zigzag of six, a staircase of
+  // alternating side and down steps (its middle), or a 2x2 square (its
+  // top-left corner). Returns { kind, cell } or null.
+  function findShape(group) {
     var at = new Set(group.map(function (t) { return t.x + ":" + t.y; }));
-    for (var i = 0; i < group.length; i++) {
-      var x = group[i].x, y = group[i].y;
-      if (at.has((x + 1) + ":" + y) && at.has(x + ":" + (y + 1)) && at.has((x + 1) + ":" + (y + 1))) {
-        return { x: x, y: y };
+    var has = function (x, y) { return at.has(x + ":" + y); };
+    var i, x, y;
+
+    for (i = 0; i < group.length; i++) {
+      x = group[i].x; y = group[i].y;
+      if (has(x + 1, y) && has(x - 1, y) && has(x, y + 1) && has(x, y - 1)) {
+        return { kind: "cross", cell: { x: x, y: y } };
+      }
+    }
+
+    var steps = [];
+    [1, -1].forEach(function (sx) {
+      [1, -1].forEach(function (sy) {
+        steps.push([{ x: sx, y: 0 }, { x: 0, y: sy }]);
+        steps.push([{ x: 0, y: sy }, { x: sx, y: 0 }]);
+      });
+    });
+    for (i = 0; i < group.length; i++) {
+      for (var k = 0; k < steps.length; k++) {
+        var cells = [{ x: group[i].x, y: group[i].y }];
+        for (var n = 0; n < 5; n++) {
+          var d = steps[k][n % 2], last = cells[cells.length - 1];
+          cells.push({ x: last.x + d.x, y: last.y + d.y });
+        }
+        if (cells.every(function (c) { return has(c.x, c.y); })) {
+          return { kind: "zigzag", cell: cells[2] };
+        }
+      }
+    }
+
+    for (i = 0; i < group.length; i++) {
+      x = group[i].x; y = group[i].y;
+      if (has(x + 1, y) && has(x, y + 1) && has(x + 1, y + 1)) {
+        return { kind: "square", cell: { x: x, y: y } };
       }
     }
     return null;
   }
 
-  // Tiles hit by a bomb at `bomb`: the 3x3 square around it.
-  function blastArea(tiles, bomb) {
+  // Tiles hit by a bomb at `bomb`: the square around it, 3x3 (radius 1) or
+  // 5x5 for a mega blast (radius 2).
+  function blastArea(tiles, bomb, radius) {
+    radius = radius || 1;
     return tiles.filter(function (t) {
-      return Math.abs(t.x - bomb.x) <= 1 && Math.abs(t.y - bomb.y) <= 1;
+      return Math.abs(t.x - bomb.x) <= radius && Math.abs(t.y - bomb.y) <= radius;
     });
   }
 
@@ -497,6 +538,7 @@
     chooseSpecialCell: chooseSpecialCell,
     blastArea: blastArea,
     findSquare: findSquare,
+    findShape: findShape,
     nextColor: weightedColor,
     nextSpawn: nextSpawn,
     canMove: canMove
