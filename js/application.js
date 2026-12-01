@@ -9,7 +9,7 @@
   // instead of a single tile (what kind of pair is a setting in the game).
   var DEFAULTS = {
     size: 5,
-    colorsVariability: [5, 3, 2, 1.5, 1, 1, 1, 1, 1, 1],
+    colorsVariability: [3, 2.5, 2, 1.5, 1.2, 1, 1, 1, 1, 1],
     boards: {
       4: { colors: 6, group: 3, pairs: 0.1 },
       5: { colors: 6, group: 3, pairs: 0.1 },
@@ -33,15 +33,15 @@
   // Settings in the game (saved in the browser): on/off switches and choices.
   // Catch is off by default: a tile that catches on right next to a piece
   // can complete a group and burst a piece the player was still building.
-  var SWITCHES = { sound: true, symbols: false, rainbow: true, timer: true, colors: true, "catch": false };
+  var SWITCHES = { sound: true, symbols: false, rainbow: true, timer: false, colors: true, "catch": false };
   // The first value is the default. With the system "reduce motion" setting
   // the default motion is Smooth (no wobble, no shake).
   var calm = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var CHOICES = {
-    theme: ["soft", "flat", "round", "neon"],
-    motion: calm ? ["smooth", "jelly", "bounce"] : ["jelly", "smooth", "bounce"],
-    pairs: ["same", "two", "mixed"],
-    bombs: ["random", "squares", "off"]
+    theme: ["neon", "soft", "flat", "round"],
+    motion: calm ? ["smooth", "bounce", "jelly"] : ["bounce", "jelly", "smooth"],
+    pairs: ["mixed", "same", "two"],
+    bombs: ["squares", "random", "off"]
   };
 
   // Turns the config into { size, sizes, boards: { n: { weights, group } } }.
