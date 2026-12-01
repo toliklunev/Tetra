@@ -16,7 +16,7 @@ A color-matching puzzle. Slide the tiles, gather groups of one color to make the
 - A group of *n* tiles scores *n* × (*n* − 2) points: 3 for three tiles, 8 for four, 15 for five.
 - **Combo.** Bursts on several moves in a row multiply the points: ×2 on the second move in a row, ×3 on the third, and so on. Every extra group burst by the same move adds one more to the multiplier.
 - After every move a new tile appears in a random free cell. **Next** shows what comes in advance. About one move in ten brings a pair of tiles instead: by default two glued tiles of one color; the **Pairs** setting switches to two different colors side by side, or a mix of both.
-- With **Specials** on, now and then a special tile comes instead: a **rainbow** tile, which counts as any color in a group, or a **bomb**, which blows up the 3×3 square around it when its counter runs out (it counts down on every move; a blast scores a point per tile). Only one bomb is on the board at a time.
+- Now and then a special tile comes instead: a **rainbow** tile, which counts as any color in a group, or a **bomb**, which blows up the 3×3 square around it when its counter runs out (it counts down on every move; a blast scores a point per tile). **Rainbows** switches rainbow tiles on and off. **Bombs** picks how bombs come: *Random* (now and then instead of a tile), *For squares* (only as a reward: burst a group that holds a 2×2 square, and a bomb drops in where the square was) or *Off*. Only one bomb is on the board at a time.
 - With **Timer** on (the default), new tiles also come on their own if you take your time: every 5 seconds at first, twice as often every 300 points, but not more often than every 0.9 seconds. The bar under Next counts down. The timer starts with your first move and waits while the page is hidden or the New game question is open.
 - With **More colors** on (the default), a game starts with two colors fewer than the board's usual count and gets one more every 200 points, up to two more than usual.
 - A new tile never lands next to its own color while there is another free cell. If it has to and completes a group, the group bursts right away.
@@ -44,11 +44,12 @@ Bigger boards have more colors or need bigger groups (the Colors column is the u
 | Board size | `4` … `8` | size switch above the board |
 | Sound and vibration | `M` | **Sound** under the board |
 | Symbols on tiles | | **Symbols** under the board |
-| Rainbow tiles and bombs | | **Specials** under the board |
+| Rainbow tiles | | **Rainbows** under the board |
+| How bombs come | | **Bombs** under the board: Random, For squares, Off |
 | New tiles on a timer | | **Timer** under the board |
 | Colors that grow with the score | | **More colors** under the board |
 
-Under the board you can also pick the look and the feel: **Theme** (Soft, Flat, Round, Neon), **Motion** (Jelly: tiles squash and wobble when they stop; Smooth: no wobble; Bounce: tiles spring back off what stops them, and big bursts shake the board) and **Pairs** (what kind of pairs come). If the system asks to reduce motion, the game starts in Smooth; tiles still slide.
+The switches under the board are in two groups, **Game** and **Look & sound**. You can also pick the look and the feel: **Theme** (Soft, Flat, Round, Neon), **Motion** (Jelly: tiles squash and wobble when they stop; Smooth: no wobble; Bounce: tiles spring back off what stops them, and big bursts shake the board) and **Pairs** (what kind of pairs come). If the system asks to reduce motion, the game starts in Smooth; tiles still slide.
 
 During a game **New game** asks for confirmation; `Esc` or **Keep playing** closes the question.
 
@@ -93,7 +94,7 @@ Settings live in `inicialization.json`:
   - `colors`: how many colors the board uses, taken from the start of `colorsVariability`;
   - `group`: the smallest group that bursts;
   - `pairs`: the chance (from 0 to 1) that a pair of tiles comes after a move instead of one tile.
-- `specials`: the chances of a rainbow tile and of a bomb instead of an ordinary tile (when Specials is on), and how many moves a bomb waits before it blows up.
+- `specials`: the chances of a rainbow tile and of a bomb instead of an ordinary tile (with Rainbows on, and Bombs set to Random), and how many moves a bomb waits before it blows up.
 - `timer`: with Timer on, the first interval in seconds (`start`), the score at which the interval halves (`halfEvery`), and the shortest interval (`min`).
 - `colorsGrow`: with More colors on, how many colors a game starts with relative to the board's count (`from`), the points for each new color (`every`), and how many more than usual it can reach (`upTo`).
 - `size`: the board a new player starts with.
