@@ -78,64 +78,76 @@
       </div>
     </div>
 
-    <div class="settings">
-      <button type="button" class="button toggle" data-action="toggle" data-setting="sound" aria-pressed="true" title="Sound and vibration (M)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-        <span>Sound <span class="state"></span></span>
-      </button>
-      <button type="button" class="button toggle" data-action="toggle" data-setting="symbols" aria-pressed="false" title="Symbols on tiles, for telling colors apart">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="3.5"/><path d="m17 3.5 3.5 6h-7z"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M17 13.5v7M13.5 17h7"/></svg>
-        <span>Symbols <span class="state"></span></span>
-      </button>
-      <button type="button" class="button toggle" data-action="toggle" data-setting="specials" aria-pressed="true" title="Rainbow tiles and bombs">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="6.5"/><path d="M15.5 9.5 18 7"/><path d="M19.5 3.5v2M21.5 5.5h-2M18.5 2.5l1 1"/></svg>
-        <span>Specials <span class="state"></span></span>
-      </button>
-      <button type="button" class="button toggle" data-action="toggle" data-setting="timer" aria-pressed="true" title="New tiles also come on their own, faster as the score grows">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9.5 2.5h5"/></svg>
-        <span>Timer <span class="state"></span></span>
-      </button>
-      <button type="button" class="button toggle" data-action="toggle" data-setting="colors" aria-pressed="true" title="Start with fewer colors; one more joins every 200 points">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="15.5" r="4"/></svg>
-        <span>More colors <span class="state"></span></span>
-      </button>
+    <p class="rule" aria-live="polite"></p>
+
+    <section class="settings" aria-label="Settings">
+      <div class="settings-group">
+        <h2 class="settings-title">Game</h2>
+        <button type="button" class="button toggle" data-action="toggle" data-setting="rainbow" aria-pressed="true" title="Rainbow tiles: they count as any color in a group">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a9 9 0 0 1 18 0"/><path d="M6.5 17a5.5 5.5 0 0 1 11 0"/><path d="M10 17a2 2 0 0 1 4 0"/></svg>
+          <span>Rainbows <span class="state"></span></span>
+        </button>
+        <div class="choice" role="group" aria-label="Bombs">
+          <span class="choice-label">Bombs</span>
+          <span class="choice-options">
+            <button type="button" data-action="choose" data-setting="bombs" data-value="random" title="Now and then a bomb comes instead of a tile">Random</button>
+            <button type="button" data-action="choose" data-setting="bombs" data-value="squares" title="Burst a group that holds a 2×2 square, and a bomb drops in where it was">For squares</button>
+            <button type="button" data-action="choose" data-setting="bombs" data-value="off">Off</button>
+          </span>
+        </div>
+        <button type="button" class="button toggle" data-action="toggle" data-setting="timer" aria-pressed="true" title="New tiles also come on their own, faster as the score grows">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9.5 2.5h5"/></svg>
+          <span>Timer <span class="state"></span></span>
+        </button>
+        <button type="button" class="button toggle" data-action="toggle" data-setting="colors" aria-pressed="true" title="Start with fewer colors; one more joins every 200 points">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="15.5" r="4"/></svg>
+          <span>More colors <span class="state"></span></span>
+        </button>
+        <div class="choice" role="group" aria-label="Pairs of new tiles">
+          <span class="choice-label">Pairs</span>
+          <span class="choice-options">
+            <button type="button" data-action="choose" data-setting="pairs" data-value="same" title="Two glued tiles of one color">One color</button>
+            <button type="button" data-action="choose" data-setting="pairs" data-value="two" title="Two tiles of different colors side by side">Two colors</button>
+            <button type="button" data-action="choose" data-setting="pairs" data-value="mixed" title="Either kind">Mixed</button>
+          </span>
+        </div>
+      </div>
+      <div class="settings-group">
+        <h2 class="settings-title">Look &amp; sound</h2>
+        <div class="choice" role="group" aria-label="Theme">
+          <span class="choice-label">Theme</span>
+          <span class="choice-options">
+            <button type="button" data-action="choose" data-setting="theme" data-value="soft">Soft</button>
+            <button type="button" data-action="choose" data-setting="theme" data-value="flat">Flat</button>
+            <button type="button" data-action="choose" data-setting="theme" data-value="round">Round</button>
+            <button type="button" data-action="choose" data-setting="theme" data-value="neon">Neon</button>
+          </span>
+        </div>
+        <div class="choice" role="group" aria-label="Motion">
+          <span class="choice-label">Motion</span>
+          <span class="choice-options">
+            <button type="button" data-action="choose" data-setting="motion" data-value="jelly">Jelly</button>
+            <button type="button" data-action="choose" data-setting="motion" data-value="smooth">Smooth</button>
+            <button type="button" data-action="choose" data-setting="motion" data-value="bounce">Bounce</button>
+          </span>
+        </div>
+        <button type="button" class="button toggle" data-action="toggle" data-setting="symbols" aria-pressed="false" title="Symbols on tiles, for telling colors apart">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="3.5"/><path d="m17 3.5 3.5 6h-7z"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M17 13.5v7M13.5 17h7"/></svg>
+          <span>Symbols <span class="state"></span></span>
+        </button>
+        <button type="button" class="button toggle" data-action="toggle" data-setting="sound" aria-pressed="true" title="Sound and vibration (M)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+          <span>Sound <span class="state"></span></span>
+        </button>
+      </div>
       <button type="button" class="button toggle install" data-action="install" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
         <span>Install app</span>
       </button>
-      <span class="rule" aria-live="polite"></span>
-    </div>
-
-    <div class="choices">
-      <div class="choice" role="group" aria-label="Theme">
-        <span class="choice-label">Theme</span>
-        <span class="choice-options">
-          <button type="button" data-action="choose" data-setting="theme" data-value="soft">Soft</button>
-          <button type="button" data-action="choose" data-setting="theme" data-value="flat">Flat</button>
-          <button type="button" data-action="choose" data-setting="theme" data-value="round">Round</button>
-          <button type="button" data-action="choose" data-setting="theme" data-value="neon">Neon</button>
-        </span>
-      </div>
-      <div class="choice" role="group" aria-label="Motion">
-        <span class="choice-label">Motion</span>
-        <span class="choice-options">
-          <button type="button" data-action="choose" data-setting="motion" data-value="jelly">Jelly</button>
-          <button type="button" data-action="choose" data-setting="motion" data-value="smooth">Smooth</button>
-          <button type="button" data-action="choose" data-setting="motion" data-value="bounce">Bounce</button>
-        </span>
-      </div>
-      <div class="choice" role="group" aria-label="Pairs of new tiles">
-        <span class="choice-label">Pairs</span>
-        <span class="choice-options">
-          <button type="button" data-action="choose" data-setting="pairs" data-value="same" title="Two glued tiles of one color">One color</button>
-          <button type="button" data-action="choose" data-setting="pairs" data-value="two" title="Two tiles of different colors side by side">Two colors</button>
-          <button type="button" data-action="choose" data-setting="pairs" data-value="mixed" title="Either kind">Mixed</button>
-        </span>
-      </div>
-    </div>
+    </section>
 
     <section class="help">
-      <p><strong>How to play.</strong> Every move slides all tiles to the wall. Tiles of one color that touch stick together. Gather a big enough group of one color and it bursts: three tiles on smaller boards, four on 7×7 and 8×8 (the line under the board says which). Bigger groups score more, and bursts on several moves in a row score a combo. <strong>Next</strong> shows what comes after your move: a tile, sometimes a pair of tiles, and with Specials on, now and then a <strong>rainbow</strong> tile that matches any color or a <strong>bomb</strong> that blows up the 3×3 square around it when its counter runs out. With <strong>Timer</strong> on, new tiles also come on their own (the bar under Next shows when), and faster as your score grows. With <strong>More colors</strong> on, a game starts with fewer colors and a new one joins every 200 points. The game ends when no tile can move.</p>
+      <p><strong>How to play.</strong> Every move slides all tiles to the wall. Tiles of one color that touch stick together. Gather a big enough group of one color and it bursts: three tiles on smaller boards, four on 7×7 and 8×8 (the line under the board says which). Bigger groups score more, and bursts on several moves in a row score a combo. <strong>Next</strong> shows what comes after your move: a tile, sometimes a pair of tiles, and now and then a <strong>rainbow</strong> tile that matches any color or a <strong>bomb</strong> that blows up the 3×3 square around it when its counter runs out (each can be switched off below; with Bombs set to For squares, a bomb drops in only where you burst a 2×2 square). With <strong>Timer</strong> on, new tiles also come on their own (the bar under Next shows when), and faster as your score grows. With <strong>More colors</strong> on, a game starts with fewer colors and a new one joins every 200 points. The game ends when no tile can move.</p>
       <p class="keys">
         <span><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or swipe: move</span>
         <span><kbd>Z</kbd> undo</span>

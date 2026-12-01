@@ -728,6 +728,15 @@ body {
   letter-spacing: 0.01em;
 }
 
+.bomb-earned {
+  position: absolute;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: #ff8a1f;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5), 0 0 12px rgba(0, 0, 0, 0.4);
+}
+
 .new-color {
   position: absolute;
   display: flex;
@@ -829,13 +838,6 @@ body {
   margin-top: 24px;
 }
 
-.settings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
 .toggle {
   height: 36px;
   padding: 0 12px;
@@ -863,13 +865,6 @@ body {
 
 .install[hidden] {
   display: none;
-}
-
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-top: 10px;
 }
 
 .choice {
@@ -907,13 +902,35 @@ body {
 }
 
 .rule {
-  margin-left: auto;
-  align-self: center;
+  margin: 10px 0 0;
   color: var(--muted);
   font-size: 14px;
+  text-align: right;
 }
 .rule strong {
   color: var(--text);
+}
+
+.settings {
+  margin-top: 14px;
+}
+
+.settings-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 14px;
+}
+
+.settings-title {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .help {

@@ -190,6 +190,18 @@
     return groups;
   }
 
+  // The top-left corner of a 2x2 square inside a group, or null.
+  function findSquare(group) {
+    var at = new Set(group.map(function (t) { return t.x + ":" + t.y; }));
+    for (var i = 0; i < group.length; i++) {
+      var x = group[i].x, y = group[i].y;
+      if (at.has((x + 1) + ":" + y) && at.has(x + ":" + (y + 1)) && at.has((x + 1) + ":" + (y + 1))) {
+        return { x: x, y: y };
+      }
+    }
+    return null;
+  }
+
   // Tiles hit by a bomb at `bomb`: the 3x3 square around it.
   function blastArea(tiles, bomb) {
     return tiles.filter(function (t) {
@@ -416,6 +428,7 @@
     choosePair: choosePair,
     chooseSpecialCell: chooseSpecialCell,
     blastArea: blastArea,
+    findSquare: findSquare,
     nextColor: weightedColor,
     nextSpawn: nextSpawn,
     canMove: canMove

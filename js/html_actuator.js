@@ -946,6 +946,18 @@
 
     this.updateTimers(info.slid, this.m.slide);
 
+    // Squares mode: the earned bomb drops in where the square burst.
+    if (info.bombEarned) {
+      var earned = info.bombEarned;
+      var dropAt = (earned.late ? lateAt : burstAt) + 120;
+      this.addSpawn(earned.tile, dropAt);
+      this.later(dropAt, function () {
+        var a = self.center(earned.corner.x, earned.corner.y), b = self.center(earned.corner.x + 1, earned.corner.y + 1);
+        var side = self.board.getBoundingClientRect().width;
+        self.floatText("Bomb!", "bomb-earned", (a.x + b.x) / 2, (a.y + b.y) / 2 - a.cell * 0.6, Math.max(18, side * 0.06), 0);
+      });
+    }
+
     var firstBurst = groups.length ? burstAt : late.length ? lateAt : 0;
     if (firstBurst) {
       this.later(firstBurst, function () {

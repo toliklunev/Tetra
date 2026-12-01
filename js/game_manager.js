@@ -25,7 +25,7 @@
     this.confirming = false;
     this.pairKind = config.pairKind || "same"; // see Logic.nextSpawn
     this.specialRules = config.specials;          // { rainbow, bomb, bombTimer }
-    this.specialsOn = config.specialsOn !== false;
+    this.setSpecials(config.specialsOn === undefined ? true : config.specialsOn);
     this.timerRules = config.timer;               // { start, min, halfEvery }, ms and points
     this.allWeights = config.weights;             // weights of all colors
     this.colorRamp = config.colorsGrow;           // { from, every, upTo }
@@ -81,9 +81,33 @@
     this.pairKind = kind;
   };
 
-  // Rainbow tiles and bombs on or off (from the tile after the current Next).
+  // Rainbow tiles on or off, and how bombs come: { rainbow, bomb } where
+  // bomb is "random" (now and then instead of a tile), "squares" (as a
+  // reward for bursting a group that holds a 2x2 square) or "off"
+  // (true/false switches both). Applies from the tile after the current Next.
   GameManager.prototype.setSpecials = function (on) {
-    this.specialsOn = on;
+    if (typeof on !== "object") on = { rainbow: !!on, bomb: on ? "random" : "off" };
+    var bomb = on.bomb === true ? "random" : on.bomb === false ? "off" : on.bomb;
+    this.specialsOn = { rainbow: !!on.rainbow, bomb: ["random", "squares", "off"].indexOf(bomb) !== -1 ? bomb : "random" };
+  };
+
+  // Squares mode: a burst group with a 2x2 square earns a bomb, which lands
+  // right where the square was (its top-left cell), unless a bomb is already
+  // on the board. Adds the bomb to `tiles` and returns { tile, corner }, or
+  // null.
+  GameManager.prototype.rewardBomb = function (groups, tiles) {
+    if (this.specialsOn.bomb !== "squares") return null;
+    if (tiles.some(function (t) { return t.kind === "bomb"; })) return null;
+    for (var i = 0; i < groups.length; i++) {
+      if (groups[i].bomb) continue;
+      var square = Logic.findSquare(groups[i].tiles);
+      if (!square || tiles.some(function (t) { return t.x === square.x && t.y === square.y; })) continue;
+      var bomb = { id: this.state.nextId++, x: square.x, y: square.y, color: 0, kind: "bomb",
+        timer: this.specialRules.bombTimer };
+      tiles.push(bomb);
+      return { tile: copy(bomb), corner: square, late: !!groups[i].late };
+    }
+    return null;
   };
 
   // ---- Timer: new tiles also come on their own, faster as the score grows.
@@ -127,6 +151,7 @@
     var before = state.tiles.map(function (t) { return copy(t); });
     var spawn = this.spawnNext(before.map(function (t) { return copy(t); }));
     var groups = spawn.groups;
+    var bombEarned = this.rewardBomb(groups, spawn.tiles);
     var multiplier = groups.length;
     var points = 0;
     groups.forEach(function (g) {
@@ -144,7 +169,8 @@
       groups: groups,
       spawned: spawn.spawned,
       points: points,
-      multiplier: multiplier
+      multiplier: multiplier,
+      bombEarned: bombEarned
     });
     this.scheduleTick();
   };
@@ -181,10 +207,12 @@
   // time: while one is there (in `tiles`), no other comes.
   GameManager.prototype.nextSpawn = function (tiles, score) {
     var rules = this.rules(score);
-    var specials = this.specialsOn ? this.specialRules : null;
-    if (specials && (tiles || []).some(function (t) { return t.kind === "bomb"; })) {
-      specials = { rainbow: specials.rainbow, bomb: 0, bombTimer: specials.bombTimer };
-    }
+    var rules2 = this.specialRules || {};
+    var bombThere = (tiles || []).some(function (t) { return t.kind === "bomb"; });
+    var specials = {
+      rainbow: this.specialsOn.rainbow ? rules2.rainbow || 0 : 0,
+      bomb: this.specialsOn.bomb === "random" && !bombThere ? rules2.bomb || 0 : 0
+    };
     return Logic.nextSpawn(rules.weights, rules.pairs, undefined, this.pairKind, specials);
   };
 
@@ -243,10 +271,14 @@
     var groups = this.takeGroups(slid, false).concat(this.tickBombs(slid));
     var tiles = slid.filter(function (t) { return !t.cleared; });
 
+    // A square earns its bomb before the new tile comes, so the tile can't
+    // take the bomb's cell; a square completed by the new tile earns it after.
+    var bombEarned = this.rewardBomb(groups, tiles);
     var spawn = this.spawnNext(tiles);
     tiles = spawn.tiles;
     var spawned = spawn.spawned;
     groups = groups.concat(spawn.groups);
+    if (!bombEarned) bombEarned = this.rewardBomb(spawn.groups, tiles);
 
     var streak = groups.length ? state.streak + 1 : 0;
     var multiplier = Logic.comboMultiplier(streak, groups.length);
@@ -268,7 +300,8 @@
       groups: groups,
       spawned: spawned,
       points: points,
-      multiplier: multiplier
+      multiplier: multiplier,
+      bombEarned: bombEarned
     });
     this.started = true;
     this.scheduleTick();

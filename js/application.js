@@ -31,14 +31,15 @@
   };
 
   // Settings in the game (saved in the browser): on/off switches and choices.
-  var SWITCHES = { sound: true, symbols: false, specials: true, timer: true, colors: true };
+  var SWITCHES = { sound: true, symbols: false, rainbow: true, timer: true, colors: true };
   // The first value is the default. With the system "reduce motion" setting
   // the default motion is Smooth (no wobble, no shake).
   var calm = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var CHOICES = {
     theme: ["soft", "flat", "round", "neon"],
     motion: calm ? ["smooth", "jelly", "bounce"] : ["jelly", "smooth", "bounce"],
-    pairs: ["same", "two", "mixed"]
+    pairs: ["same", "two", "mixed"],
+    bombs: ["random", "squares", "off"]
   };
 
   // Turns the config into { size, sizes, boards: { n: { weights, group } } }.
@@ -114,11 +115,14 @@
   // to the page, the sound, the drawing and the game.
   function setupSettings(storage, input, sound, actuator) {
     var settings = {};
+    // Rainbows and bombs used to share one "specials" switch.
+    var specials = storage.getSetting("specials", true);
     Object.keys(SWITCHES).forEach(function (name) {
-      settings[name] = storage.getSetting(name, SWITCHES[name]);
+      settings[name] = storage.getSetting(name, name === "rainbow" ? specials : SWITCHES[name]);
     });
     Object.keys(CHOICES).forEach(function (name) {
-      var value = storage.getSetting(name, CHOICES[name][0]);
+      var fallback = name === "bombs" && !specials ? "off" : CHOICES[name][0];
+      var value = storage.getSetting(name, fallback);
       settings[name] = CHOICES[name].indexOf(value) !== -1 ? value : CHOICES[name][0];
     });
     var game = null;
@@ -131,7 +135,7 @@
       sound.enabled = settings.sound;
       if (game) {
         game.setPairKind(settings.pairs);
-        game.setSpecials(settings.specials);
+        game.setSpecials({ rainbow: settings.rainbow, bomb: settings.bombs });
         game.setTimerOn(settings.timer);
         game.setColorsGrow(settings.colors);
       }
@@ -213,7 +217,7 @@
 
     var rules = sanitize(config);
     rules.pairKind = settings.settings.pairs;
-    rules.specialsOn = settings.settings.specials;
+    rules.specialsOn = { rainbow: settings.settings.rainbow, bomb: settings.settings.bombs };
     rules.timerOn = settings.settings.timer;
     rules.colorsGrowOn = settings.settings.colors;
     var game = root.tetraGame = new root.GameManager(rules, storage, actuator, input);
